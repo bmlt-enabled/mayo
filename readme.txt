@@ -5,7 +5,7 @@ Tags: events, bmlt, narcotics anonymous, na
 Requires PHP: 8.2
 Requires at least: 6.7
 Tested up to: 7.0
-Stable tag: 1.9.6
+Stable tag: 1.9.7
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,7 +189,7 @@ This project is licensed under the GPL v2 or later.
 
 = 1.9.7 =
 * Added an "Annually" option to the event Repeat setting, in the block editor and on the public submission form. Annual events repeat on the same date as the event's start date every year (or every N years), appear in event lists and calendar feeds, and can have individual years skipped. Events starting on February 29 repeat only in leap years. [#340]
-* Fixed French event-list filter labels: Activity now reads "Activité", Celebration "Anniversaire", Service "Réunion de service", Category "Catégorie", and Tag "Étiquette". Filter values and shortcode attributes remain unchanged.
+* Fixed French event-list filter labels: Activity now reads "Activité", Celebration "Anniversaire", Service "Réunion de service", Category "Catégorie", and Tag "Étiquette". Filter values and shortcode attributes remain unchanged. [#343]
 * Fixed monthly recurring event defaults in timezones west of UTC, where a Tuesday start date could preselect the fourth Monday instead of the fourth Tuesday. [#342]
 
 = 1.9.6 =
