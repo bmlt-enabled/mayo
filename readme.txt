@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.8 =
+* Improved multi-day events in the calendar view: an event such as a weekend convention now shows as a single bar spanning its days instead of a separate entry on each day. The event title appears on every week the bar crosses, including when it runs into the next month, and hovering any part of the bar shows the full start and end day and time (for example "Fri, Mar 13, 12:00pm – Sun, Mar 15, 1:00pm") instead of just the daily times. The calendar also fills out its first and last weeks with the days of the adjacent months and shows their events. [#345]
+
 = 1.9.7 =
 * Added an "Annually" option to the event Repeat setting, in the block editor and on the public submission form. Annual events repeat on the same date as the event's start date every year (or every N years), appear in event lists and calendar feeds, and can have individual years skipped. Events starting on February 29 repeat only in leap years. [#340]
 * Fixed French event-list filter labels: Activity now reads "Activité", Celebration "Anniversaire", Service "Réunion de service", Category "Catégorie", and Tag "Étiquette". Filter values and shortcode attributes remain unchanged. [#343]

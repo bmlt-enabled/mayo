@@ -2,7 +2,8 @@ import { useState, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import EventModal from './EventModal';
 import { useEventProvider } from '../providers/EventProvider';
-import { convertToUnicode } from '../../util';
+import { convertToUnicode, monthNames as shortMonthNames } from '../../util';
+import { getCalendarWeeks, getEventDateSpan, layoutWeek, formatMultiDayRange, toDateKey } from './calendarLayout';
 
 const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMonthChange, loading }) => {
     // The displayed month is controlled by the parent (EventList) so that it
@@ -15,18 +16,22 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
     const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
     const { getServiceBodyName } = useEventProvider();
 
-    // Generate dynamic CSS classes for an event
-    const getEventClasses = (event) => {
+    // Generate dynamic CSS classes for an event. `segment` is the week's bar
+    // for a multi-day event (from layoutWeek), absent for single-day events.
+    const getEventClasses = (event, segment) => {
         const classes = ['mayo-calendar-event'];
 
-        // Multi-day event classes
-        if (event._calendarMeta?.isMultiDay) {
+        // Multi-day event classes: start/end mark the bar that holds the
+        // event's first/last day; a bar holding neither is a middle week.
+        if (segment) {
             classes.push('mayo-multi-day-event');
-            if (event._calendarMeta.isFirstDay) {
+            if (segment.isStart) {
                 classes.push('mayo-multi-day-start');
-            } else if (event._calendarMeta.isLastDay) {
+            }
+            if (segment.isEnd) {
                 classes.push('mayo-multi-day-end');
-            } else {
+            }
+            if (!segment.isStart && !segment.isEnd) {
                 classes.push('mayo-multi-day-middle');
             }
         }
@@ -56,14 +61,9 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
         return classes.join(' ');
     };
 
-    // Get the first and last day of the current month
+    // The displayed month
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
-
-    const firstDayOfMonth = new Date(year, month, 1);
-    const lastDayOfMonth = new Date(year, month + 1, 0);
-    const daysInMonth = lastDayOfMonth.getDate();
-    const startingDayOfWeek = firstDayOfMonth.getDay();
 
     const monthNames = [
         __('January', 'mayo-events-manager'),
@@ -90,63 +90,14 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
         __('Sat', 'mayo-events-manager')
     ];
 
-    // Helper to generate date key
-    const getDateKey = (date) => {
-        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    };
-
-    // Group events by date (including multi-day events on each day)
-    const eventsByDate = useMemo(() => {
-        const grouped = {};
-
-        events.forEach(event => {
-            if (!event.meta.event_start_date) return;
-
-            const startDate = new Date(event.meta.event_start_date + 'T00:00:00');
-            const endDate = event.meta.event_end_date
-                ? new Date(event.meta.event_end_date + 'T00:00:00')
-                : startDate;
-
-            // Add event to each day it spans
-            const currentDate = new Date(startDate);
-            while (currentDate <= endDate) {
-                const dateKey = getDateKey(currentDate);
-
-                if (!grouped[dateKey]) {
-                    grouped[dateKey] = [];
-                }
-
-                // Add event with info about which day of the multi-day event this is
-                const isFirstDay = currentDate.getTime() === startDate.getTime();
-                const isLastDay = currentDate.getTime() === endDate.getTime();
-                const isMultiDay = startDate.getTime() !== endDate.getTime();
-
-                grouped[dateKey].push({
-                    ...event,
-                    _calendarMeta: {
-                        isFirstDay,
-                        isLastDay,
-                        isMultiDay,
-                        displayDate: new Date(currentDate)
-                    }
-                });
-
-                // Move to next day
-                currentDate.setDate(currentDate.getDate() + 1);
-            }
-        });
-
-        // Sort events within each day by start time
-        Object.keys(grouped).forEach(dateKey => {
-            grouped[dateKey].sort((a, b) => {
-                const timeA = a.meta.event_start_time || '00:00';
-                const timeB = b.meta.event_start_time || '00:00';
-                return timeA.localeCompare(timeB);
-            });
-        });
-
-        return grouped;
-    }, [events]);
+    // Lay out each visible week: multi-day events as bars spanning the days
+    // they cover, single-day events inside their day cell. [#345]
+    const weeks = useMemo(() => (
+        getCalendarWeeks(year, month).map(days => ({
+            days,
+            ...layoutWeek(days, events),
+        }))
+    ), [year, month, events]);
 
     const formatTime = (time) => {
         if (!time) return '';
@@ -174,14 +125,18 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
     const getEventTooltipData = (event) => {
         const data = {
             title: decodeHtmlEntities(event.title.rendered.replace(/<[^>]*>/g, '')),
+            dateRange: null,
             time: null,
             location: null,
             eventType: null,
             serviceBody: null
         };
 
-        // Time
-        if (event.meta.event_start_time) {
+        // Time. A multi-day event shows its full start and end so every day
+        // of the bar tells the same story.
+        if (getEventDateSpan(event)?.isMultiDay) {
+            data.dateRange = formatMultiDayRange(event, formatTime, weekDays, shortMonthNames);
+        } else if (event.meta.event_start_time) {
             data.time = formatTime(event.meta.event_start_time);
             if (event.meta.event_end_time) {
                 data.time += ' - ' + formatTime(event.meta.event_end_time);
@@ -255,52 +210,91 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
         setHoveredEvent(null);
     };
 
-    // Generate calendar days
-    const calendarDays = [];
+    const todayKey = toDateKey(new Date());
 
-    // Add empty cells for days before the first day of the month
-    for (let i = 0; i < startingDayOfWeek; i++) {
-        calendarDays.push(
-            <div key={`empty-${i}`} className="mayo-calendar-day empty"></div>
-        );
-    }
+    const renderEventContent = (event, showTime) => (
+        <>
+            {showTime && event.meta.event_start_time && (
+                <span className="event-time">
+                    {formatTime(event.meta.event_start_time)}
+                </span>
+            )}
+            <span
+                className="event-title"
+                dangerouslySetInnerHTML={{ __html: event.title.rendered }}
+            />
+        </>
+    );
 
-    // Add cells for each day of the month
-    for (let day = 1; day <= daysInMonth; day++) {
-        const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const dayEvents = eventsByDate[dateKey] || [];
-        const isToday = new Date().toDateString() === new Date(year, month, day).toDateString();
+    const eventHandlers = (event) => ({
+        onClick: () => handleEventClick(event),
+        onMouseEnter: (e) => handleMouseEnter(event, e),
+        onMouseLeave: handleMouseLeave,
+    });
 
-        calendarDays.push(
+    const calendarWeeks = weeks.map(({ days, segments, laneCount, singleDayEvents }) => {
+        // Columns covered by a bar count as having events.
+        const coveredCols = new Set();
+        segments.forEach(({ startCol, span }) => {
+            for (let col = startCol; col < startCol + span; col++) coveredCols.add(col);
+        });
+
+        // Row 1: dates. Then one row per lane of bars. Last row: single-day events.
+        const gridTemplateRows = laneCount > 0
+            ? `auto repeat(${laneCount}, auto) 1fr`
+            : 'auto 1fr';
+
+        return (
             <div
-                key={dateKey}
-                className={`mayo-calendar-day ${isToday ? 'today' : ''} ${dayEvents.length > 0 ? 'has-events' : ''}`}
+                key={toDateKey(days[0])}
+                className="mayo-calendar-week"
+                style={{ gridTemplateRows }}
             >
-                <span className="mayo-calendar-date">{day}</span>
-                <div className="mayo-calendar-events">
-                    {dayEvents.map((event, index) => (
+                {days.map((date, col) => {
+                    const dateKey = toDateKey(date);
+                    const dayEvents = singleDayEvents[col];
+                    const classNames = ['mayo-calendar-day'];
+                    if (date.getMonth() !== month) classNames.push('outside-month');
+                    if (dateKey === todayKey) classNames.push('today');
+                    if (dayEvents.length > 0 || coveredCols.has(col)) classNames.push('has-events');
+
+                    return (
                         <div
-                            key={`${event.id}-${index}`}
-                            className={getEventClasses(event)}
-                            onClick={() => handleEventClick(event)}
-                            onMouseEnter={(e) => handleMouseEnter(event, e)}
-                            onMouseLeave={handleMouseLeave}
+                            key={dateKey}
+                            className={classNames.join(' ')}
+                            style={{ gridColumn: col + 1 }}
                         >
-                            {event.meta.event_start_time && (!event._calendarMeta?.isMultiDay || event._calendarMeta?.isFirstDay) && (
-                                <span className="event-time">
-                                    {formatTime(event.meta.event_start_time)}
-                                </span>
-                            )}
-                            <span
-                                className="event-title"
-                                dangerouslySetInnerHTML={{ __html: event.title.rendered }}
-                            />
+                            <span className="mayo-calendar-date">{date.getDate()}</span>
+                            <div className="mayo-calendar-events">
+                                {dayEvents.map((event, index) => (
+                                    <div
+                                        key={`${event.id}-${index}`}
+                                        className={getEventClasses(event)}
+                                        {...eventHandlers(event)}
+                                    >
+                                        {renderEventContent(event, true)}
+                                    </div>
+                                ))}
+                            </div>
                         </div>
-                    ))}
-                </div>
+                    );
+                })}
+                {segments.map((segment, index) => (
+                    <div
+                        key={`span-${segment.event.id}-${segment.event.meta.event_start_date}-${index}`}
+                        className={`${getEventClasses(segment.event, segment)} mayo-calendar-span`}
+                        style={{
+                            gridColumn: `${segment.startCol + 1} / span ${segment.span}`,
+                            gridRow: segment.lane + 2,
+                        }}
+                        {...eventHandlers(segment.event)}
+                    >
+                        {renderEventContent(segment.event, segment.isStart)}
+                    </div>
+                ))}
             </div>
         );
-    }
+    });
 
     return (
         <>
@@ -336,7 +330,7 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
                         ))}
                     </div>
                     <div className="mayo-calendar-days">
-                        {calendarDays}
+                        {calendarWeeks}
                     </div>
                     {loading && (
                         <div className="mayo-calendar-loading">
@@ -366,6 +360,12 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
                         return (
                             <>
                                 <div className="mayo-tooltip-title">{data.title}</div>
+                                {data.dateRange && (
+                                    <div className="mayo-tooltip-row">
+                                        <span className="dashicons dashicons-calendar-alt"></span>
+                                        {data.dateRange}
+                                    </div>
+                                )}
                                 {data.time && (
                                     <div className="mayo-tooltip-row">
                                         <span className="dashicons dashicons-clock"></span>
