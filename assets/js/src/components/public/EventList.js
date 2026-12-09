@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 import EventCard from './cards/EventCard';
 import EventWidgetCard from './cards/EventWidgetCard';
 import CalendarView from './CalendarView';
+import { getCalendarRange } from './calendarLayout';
 import EventFilters from './EventFilters';
 import { useEventProvider } from '../providers/EventProvider';
 import { apiFetch } from '../../util';
@@ -417,9 +418,9 @@ const EventList = ({ widget = false, settings = {} }) => {
     const fetchCalendarEvents = async (year, month) => {
         setCalendarLoading(true);
         try {
-            const startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-            const lastDay = new Date(year, month + 1, 0).getDate();
-            const endDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+            // Fetch every day the grid shows, including the leading and
+            // trailing days of the adjacent months. [#345]
+            const { startDate, endDate } = getCalendarRange(year, month);
 
             const params = buildEventsQueryParams({
                 start_date: startDate,

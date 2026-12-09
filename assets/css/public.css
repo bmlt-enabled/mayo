@@ -495,9 +495,38 @@
     font-weight: 600;
 }
 
+/* Each week is its own grid: row 1 holds the dates, then one row per lane of
+   multi-day bars, then a row for single-day events. Day cells span every row
+   (subgrid) so their date sits above the bars and their events below. [#345] */
 .mayo-calendar-days {
+    display: block;
+}
+
+.mayo-calendar-week {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    /* A subgridded day's own min-height doesn't size the tracks, so the
+       week row carries it. */
+    min-height: 120px;
+}
+
+.mayo-calendar-week > .mayo-calendar-day {
+    grid-row: 1 / -1;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+}
+
+.mayo-calendar-week > .mayo-calendar-day > .mayo-calendar-date {
+    grid-row: 1;
+}
+
+.mayo-calendar-week > .mayo-calendar-day > .mayo-calendar-events {
+    grid-row: -2 / -1;
+    height: auto;
+    min-height: 0;
 }
 
 .mayo-calendar-day {
@@ -509,8 +538,13 @@
     overflow-y: hidden;
 }
 
-.mayo-calendar-day.empty {
+.mayo-calendar-day.empty,
+.mayo-calendar-day.outside-month {
     background: #f8f9fa;
+}
+
+.mayo-calendar-day.outside-month .mayo-calendar-date {
+    color: #999;
 }
 
 .mayo-calendar-date {
@@ -560,10 +594,37 @@
     text-decoration: underline;
 }
 
-/* Multi-day event styles */
-.mayo-multi-day-event {
-    border-left: 2px solid #0073aa;
-    padding-left: 4px;
+/* Multi-day events: one bar per week spanning the days the event covers.
+   Square ends mean the event continues into the previous/next week. [#345] */
+.mayo-calendar-event.mayo-calendar-span {
+    position: relative;
+    z-index: 2;
+    margin: 1px 4px;
+    padding: 1px 6px;
+    font-size: 0.85em;
+    line-height: 1.3;
+    background: #dcecf7;
+    border-radius: 3px;
+}
+
+.mayo-calendar-event.mayo-calendar-span:hover {
+    background: #c3ddef;
+}
+
+.mayo-calendar-span.mayo-multi-day-start {
+    border-left: 3px solid #0073aa;
+}
+
+.mayo-calendar-span:not(.mayo-multi-day-start) {
+    margin-left: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.mayo-calendar-span:not(.mayo-multi-day-end) {
+    margin-right: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
 }
 
 /* Calendar tooltip */
@@ -881,6 +942,10 @@
         min-height: 80px;
     }
 
+    .mayo-calendar-week {
+        min-height: 80px;
+    }
+
     .mayo-calendar-date {
         margin: -4px -4px 4px -4px;
         padding: 2px 4px;
@@ -891,6 +956,11 @@
         font-size: 0.75em;
         padding: 0 2px;
         margin: 0;
+    }
+
+    .mayo-calendar-event.mayo-calendar-span {
+        font-size: 0.65em;
+        padding: 0 3px;
     }
 }
 
