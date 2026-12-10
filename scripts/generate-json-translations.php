@@ -15,6 +15,7 @@ $langDir = __DIR__ . '/../languages';
 $locales = [
     'es_ES' => 'nplurals=2; plural=(n != 1);',
     'pt_BR' => 'nplurals=2; plural=(n != 1);',
+    'pt_PT' => 'nplurals=2; plural=(n != 1);',
     'fr_FR' => 'nplurals=2; plural=(n > 1);',
 ];
 
