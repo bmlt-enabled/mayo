@@ -5,7 +5,7 @@ Tags: events, bmlt, narcotics anonymous, na
 Requires PHP: 8.2
 Requires at least: 6.7
 Tested up to: 7.0
-Stable tag: 1.9.8
+Stable tag: 1.9.9
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,6 +186,9 @@ This project is licensed under the GPL v2 or later.
    - Manage submitted events from the WordPress admin dashboard, where you can approve, edit, or delete events.
 
 == Changelog ==
+
+= 1.9.9 =
+* Added a Portuguese (Portugal) translation (pt_PT) covering all admin screens, the public event and announcement forms, subscription pages, and emails, including the strings rendered by JavaScript. The translations are best-guess European Portuguese and a review by a native speaker is welcome. [#348]
 
 = 1.9.8 =
 * Improved multi-day events in the calendar view: an event such as a weekend convention now shows as a single bar spanning its days instead of a separate entry on each day. The event title appears on every week the bar crosses, including when it runs into the next month, and hovering any part of the bar shows the full start and end day and time (for example "Fri, Mar 13, 12:00pm – Sun, Mar 15, 1:00pm") instead of just the daily times. The calendar also fills out its first and last weeks with the days of the adjacent months and shows their events. [#345]
