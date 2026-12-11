@@ -956,11 +956,25 @@
         font-size: 0.75em;
         padding: 0 2px;
         margin: 0;
+        /* Touch devices have no hover tooltip: let single-day titles wrap
+           onto a second line instead of being cut off. [#352] */
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
+    /* Multi-day bars stay on one line so they align across day cells. */
     .mayo-calendar-event.mayo-calendar-span {
         font-size: 0.65em;
         padding: 0 3px;
+        display: block;
+        -webkit-line-clamp: unset;
+        line-clamp: unset;
+        white-space: nowrap;
+        overflow-wrap: normal;
     }
 }
 
