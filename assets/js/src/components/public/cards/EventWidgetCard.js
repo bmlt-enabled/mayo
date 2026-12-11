@@ -1,5 +1,5 @@
 import { __ } from '@wordpress/i18n';
-import { formatTime, formatDateTimeDisplay, dayNames, monthNames } from '../../../util';
+import { formatTime, formatDateTimeDisplay, dayNames, monthNames, getEventLink } from '../../../util';
 
 const EventWidgetCard = ({ event, timeFormat }) => {
     // Check for valid date
@@ -54,7 +54,7 @@ const EventWidgetCard = ({ event, timeFormat }) => {
                     {formatDateTimeDisplay(event, timeFormat)}
                 </div>
             )}
-            <a href={event.link} className="mayo-widget-event-link">
+            <a href={getEventLink(event)} className="mayo-widget-event-link">
                 {event.featured_image && (
                     <img 
                         src={event.featured_image} 
@@ -64,7 +64,7 @@ const EventWidgetCard = ({ event, timeFormat }) => {
                 )}
             </a>
             <div className="mayo-widget-event-actions">
-                <a href={event.link} className="mayo-widget-event-link">{__('Read More', 'mayo-events-manager')}...</a>
+                <a href={getEventLink(event)} className="mayo-widget-event-link">{__('Read More', 'mayo-events-manager')}...</a>
                 
             </div>
         </div>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useEventProvider } from '../../providers/EventProvider';
-import { formatTime, formatTimezone, formatRecurringPattern, formatDateTimeDisplay, dayNames, monthNames, convertToUnicode } from '../../../util';
+import { formatTime, formatTimezone, formatRecurringPattern, formatDateTimeDisplay, dayNames, monthNames, convertToUnicode, getEventLink } from '../../../util';
 import LocationAddress from '../LocationAddress';
 
 const EventCard = ({ event, timeFormat, forceExpanded }) => {
@@ -244,7 +244,7 @@ const EventCard = ({ event, timeFormat, forceExpanded }) => {
 
                         <div className="mayo-event-actions">
                             <a 
-                                href={event.link} 
+                                href={getEventLink(event)} 
                                 className="mayo-read-more"
                                 onClick={(e) => e.stopPropagation()}
                             >

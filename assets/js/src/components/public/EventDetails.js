@@ -17,7 +17,11 @@ const EventDetails = () => {
                 const pathParts = window.location.pathname.split('/');
                 const eventSlug = pathParts[pathParts.length - 2];
 
-                const response = await apiFetch(`/event/${eventSlug}`);
+                // ?date=YYYY-MM-DD selects a specific occurrence of a recurring event
+                const date = new URLSearchParams(window.location.search).get('date');
+                const query = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `?date=${date}` : '';
+
+                const response = await apiFetch(`/event/${eventSlug}${query}`);
                 if (response) {
                     setEvent(response);
                     // Linked announcements are now included in the event response
