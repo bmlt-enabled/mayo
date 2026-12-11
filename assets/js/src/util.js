@@ -293,3 +293,18 @@ export const apiFetch = async (endpoint, options = {}) => {
         throw error;
     }
 };
+/**
+ * Link to an event's page. For recurring events, append ?date=YYYY-MM-DD so the
+ * details page shows the occurrence the visitor selected.
+ */
+export const getEventLink = (event) => {
+    const link = event?.link;
+    const date = event?.meta?.event_start_date;
+    const pattern = event?.meta?.recurring_pattern;
+    if (!link || !date || !pattern || !pattern.type || pattern.type === 'none') {
+        return link;
+    }
+    const [base, hash] = link.split('#');
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}date=${encodeURIComponent(date)}${hash ? '#' + hash : ''}`;
+};
