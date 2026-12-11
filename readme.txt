@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.10 =
+* Fixed calendar event titles being cut off after one line on tablets and phones. Single-day event titles now wrap onto a second line at tablet widths and below, so more of the title is readable without hover. Multi-day bars stay on a single line. [#352]
+
 = 1.9.9 =
 * Added a Portuguese (Portugal) translation (pt_PT) covering all admin screens, the public event and announcement forms, subscription pages, and emails, including the strings rendered by JavaScript. The translations are best-guess European Portuguese and a review by a native speaker is welcome. [#348]
 
