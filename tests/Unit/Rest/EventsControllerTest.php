@@ -967,6 +967,95 @@ class EventsControllerTest extends TestCase {
     }
 
     /**
+     * Build a recurring event and run apply_occurrence against it. [#351]
+     */
+    private function resolveOccurrence(array $meta, string $requested, string $today): array {
+        $post = $this->createMockPost(['ID' => 351, 'post_title' => 'Recurring', 'post_type' => 'mayo_event']);
+        $this->setPostMeta(351, array_merge([
+            'event_start_date' => '2026-01-01',
+            'event_end_date' => '2026-01-01',
+            'skipped_occurrences' => [],
+        ], $meta));
+        $this->mockGetPost($post);
+        $this->mockGetTheTitle('Recurring');
+        $this->mockHasPostThumbnail(false);
+        Functions\when('get_permalink')->justReturn('https://example.com/event/recurring/');
+        Functions\when('apply_filters')->alias(function($tag, $value) {
+            return $value;
+        });
+        Functions\when('wp_get_post_terms')->justReturn([]);
+        Functions\when('get_site_url')->justReturn('https://example.com');
+
+        $event = EventsController::format_event($post);
+        return EventsController::apply_occurrence($post, $event, $requested, $today);
+    }
+
+    public function testApplyOccurrenceReturnsNextUpcomingForWeekly(): void {
+        $result = $this->resolveOccurrence([
+            'recurring_pattern' => ['type' => 'weekly', 'interval' => 1, 'weekdays' => [4], 'endDate' => '2026-12-31'],
+        ], '', '2026-03-10');
+
+        // 2026-03-12 is the first Thursday on/after 2026-03-10.
+        $this->assertSame('2026-03-12', $result['meta']['event_start_date']);
+        $this->assertSame('2026-03-12', $result['meta']['event_end_date']);
+    }
+
+    public function testApplyOccurrenceReturnsRequestedDate(): void {
+        $result = $this->resolveOccurrence([
+            'recurring_pattern' => ['type' => 'weekly', 'interval' => 1, 'weekdays' => [4], 'endDate' => '2026-12-31'],
+        ], '2026-03-19', '2026-03-10');
+
+        $this->assertSame('2026-03-19', $result['meta']['event_start_date']);
+    }
+
+    public function testApplyOccurrenceSkipsSkippedOccurrences(): void {
+        $result = $this->resolveOccurrence([
+            'recurring_pattern' => ['type' => 'weekly', 'interval' => 1, 'weekdays' => [4], 'endDate' => '2026-12-31'],
+            'skipped_occurrences' => ['2026-03-12'],
+        ], '', '2026-03-10');
+
+        $this->assertSame('2026-03-19', $result['meta']['event_start_date']);
+    }
+
+    public function testApplyOccurrenceKeepsMultiDaySpan(): void {
+        $result = $this->resolveOccurrence([
+            'event_start_date' => '2026-01-02',
+            'event_end_date' => '2026-01-04',
+            'recurring_pattern' => ['type' => 'weekly', 'interval' => 2, 'endDate' => '2026-12-31'],
+        ], '', '2026-02-01');
+
+        // Occurrences: Jan 2, Jan 16, Jan 30 (to Feb 1 - still in progress), Feb 13...
+        $this->assertSame('2026-01-30', $result['meta']['event_start_date']);
+        $this->assertSame('2026-02-01', $result['meta']['event_end_date']);
+    }
+
+    public function testApplyOccurrenceIgnoresDatesAfterRecurrenceEnd(): void {
+        $result = $this->resolveOccurrence([
+            'recurring_pattern' => ['type' => 'weekly', 'interval' => 1, 'weekdays' => [4], 'endDate' => '2026-03-05'],
+        ], '', '2026-06-01');
+
+        // Series is over: falls back to the stored event, nothing past the end date.
+        $this->assertSame('2026-01-01', $result['meta']['event_start_date']);
+    }
+
+    public function testApplyOccurrenceUnknownRequestedDateFallsBackToNext(): void {
+        $result = $this->resolveOccurrence([
+            'recurring_pattern' => ['type' => 'weekly', 'interval' => 1, 'weekdays' => [4], 'endDate' => '2026-12-31'],
+        ], '2026-03-11', '2026-03-10');
+
+        $this->assertSame('2026-03-12', $result['meta']['event_start_date']);
+    }
+
+    public function testApplyOccurrenceLeavesNonRecurringEventUnchanged(): void {
+        $result = $this->resolveOccurrence([
+            'recurring_pattern' => ['type' => 'none'],
+        ], '2026-03-12', '2026-03-10');
+
+        $this->assertSame('2026-01-01', $result['meta']['event_start_date']);
+        $this->assertArrayNotHasKey('recurring', $result);
+    }
+
+    /**
      * Test get_events with source_ids filter
      */
     public function testGetEventsWithSourceIdsFilter(): void {

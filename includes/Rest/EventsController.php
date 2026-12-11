@@ -541,12 +541,74 @@ class EventsController {
 
         if ($query->have_posts()) {
             $query->the_post();
-            $event = self::format_event(get_post());
+            $post = get_post();
+            $event = self::format_event($post);
             wp_reset_postdata();
+
+            // Recurring events: show the requested (?date=YYYY-MM-DD) or next upcoming occurrence.
+            $requested = isset($request['date']) ? sanitize_text_field($request['date']) : '';
+            $event = self::apply_occurrence($post, $event, $requested, wp_date('Y-m-d'));
+
             return rest_ensure_response($event);
         }
 
         return new \WP_Error('no_event', 'Event not found', ['status' => 404]);
+    }
+
+    /**
+     * Swap a recurring event's stored start/end dates for those of one occurrence.
+     *
+     * Picks the occurrence starting on $requested_date if it exists, otherwise the
+     * first occurrence that has not finished by $today (so multi-day occurrences in
+     * progress still count). Skipped occurrences and dates after the recurrence end
+     * date are never returned. If no occurrence qualifies, the event is returned as stored.
+     * Non-recurring events are returned unchanged.
+     *
+     * @param \WP_Post $post Event post
+     * @param array $event Formatted event (from format_event)
+     * @param string $requested_date Requested occurrence start date (Y-m-d) or ''
+     * @param string $today Current date (Y-m-d) in the site timezone
+     * @return array
+     */
+    public static function apply_occurrence($post, $event, $requested_date, $today) {
+        $pattern = get_post_meta($post->ID, 'recurring_pattern', true);
+        if (empty($pattern) || !is_array($pattern) || empty($pattern['type']) || $pattern['type'] === 'none') {
+            return $event;
+        }
+
+        $stored_start = get_post_meta($post->ID, 'event_start_date', true);
+        if (empty($stored_start)) {
+            return $event;
+        }
+
+        try {
+            $occurrences = self::generate_recurring_events($post, $pattern);
+        } catch (\Exception $e) {
+            return $event;
+        }
+
+        // The series start date is itself the first occurrence.
+        $first = $event;
+        $first['recurring'] = true;
+        array_unshift($occurrences, $first);
+
+        $valid_request = preg_match('/^\d{4}-\d{2}-\d{2}$/', $requested_date) === 1;
+        $next = null;
+        foreach ($occurrences as $occurrence) {
+            $start = $occurrence['meta']['event_start_date'] ?? '';
+            $end = $occurrence['meta']['event_end_date'] ?? '';
+            if ($end === '' || $end < $start) {
+                $end = $start;
+            }
+            if ($valid_request && $start === $requested_date) {
+                return $occurrence;
+            }
+            if ($next === null && $end >= $today) {
+                $next = $occurrence;
+            }
+        }
+
+        return $next ?? $event;
     }
 
     /**

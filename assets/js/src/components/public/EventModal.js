@@ -1,7 +1,7 @@
 import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useEventProvider } from '../providers/EventProvider';
-import { formatTime, formatTimezone, formatRecurringPattern, formatDateTimeDisplay, dayNames, monthNames } from '../../util';
+import { formatTime, formatTimezone, formatRecurringPattern, formatDateTimeDisplay, dayNames, monthNames, getEventLink } from '../../util';
 import LocationAddress from './LocationAddress';
 
 const EventModal = ({ event, timeFormat, onClose }) => {
@@ -166,7 +166,7 @@ const EventModal = ({ event, timeFormat, onClose }) => {
                 </div>
 
                 <div className="mayo-event-modal-footer">
-                    <a href={event.link} className="mayo-event-modal-link">
+                    <a href={getEventLink(event)} className="mayo-event-modal-link">
                         {__('View Full Details', 'mayo-events-manager')}
                         <span className="dashicons dashicons-arrow-right-alt2"></span>
                     </a>
