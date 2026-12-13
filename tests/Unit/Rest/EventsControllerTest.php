@@ -2406,4 +2406,147 @@ class EventsControllerTest extends TestCase {
 
         $this->assertStringContainsString('Recurring Pattern: Annually (every 2 years)', $result['message']);
     }
+
+    /**
+     * Stub what format_event needs and serve $post from get_post.
+     */
+    private function setUpEventDetailsById(\WP_Post $post): void {
+        Functions\when('get_post')->justReturn($post);
+        Functions\when('get_the_title')->justReturn($post->post_title);
+        Functions\when('has_post_thumbnail')->justReturn(false);
+        Functions\when('wp_get_post_terms')->justReturn([]);
+    }
+
+    private function requestEventDetailsById(int $id) {
+        $request = new \WP_REST_Request('GET', '/event-manager/v1/event-by-id/' . $id);
+        $request->set_param('id', (string) $id);
+        return EventsController::get_event_details_by_id($request);
+    }
+
+    /**
+     * Published events load by ID for anyone, like the slug endpoint.
+     */
+    public function testGetEventDetailsByIdReturnsPublishedEventToVisitors(): void {
+        $post = $this->createMockPost([
+            'ID' => 500,
+            'post_title' => 'Published Event',
+            'post_type' => 'mayo_event',
+            'post_status' => 'publish',
+        ]);
+        $this->setUpEventDetailsById($post);
+        $this->logoutUser();
+
+        $response = $this->requestEventDetailsById(500);
+
+        $this->assertInstanceOf(\WP_REST_Response::class, $response);
+        $data = $response->get_data();
+        $this->assertEquals(500, $data['id']);
+        $this->assertEquals('Published Event', $data['title']['rendered']);
+    }
+
+    /**
+     * Previewing a Pending Review or Draft event works for a user who can
+     * edit it (issue #359).
+     *
+     * @dataProvider unpublishedStatusProvider
+     */
+    public function testGetEventDetailsByIdReturnsUnpublishedEventToEditors(string $status): void {
+        $post = $this->createMockPost([
+            'ID' => 501,
+            'post_title' => 'Submitted Event',
+            'post_type' => 'mayo_event',
+            'post_status' => $status,
+        ]);
+        $this->setUpEventDetailsById($post);
+
+        $checked = [];
+        Functions\when('current_user_can')->alias(function ($cap, ...$args) use (&$checked) {
+            $checked[] = [$cap, $args];
+            return $cap === 'edit_post' && ($args[0] ?? null) === 501;
+        });
+
+        $response = $this->requestEventDetailsById(501);
+
+        $this->assertInstanceOf(\WP_REST_Response::class, $response);
+        $this->assertEquals(501, $response->get_data()['id']);
+        $this->assertContains(['edit_post', [501]], $checked);
+    }
+
+    /**
+     * Unpublished events stay hidden from visitors who can't edit them, with
+     * the same 404 as a missing event.
+     *
+     * @dataProvider unpublishedStatusProvider
+     */
+    public function testGetEventDetailsByIdHidesUnpublishedEventFromVisitors(string $status): void {
+        $post = $this->createMockPost([
+            'ID' => 502,
+            'post_type' => 'mayo_event',
+            'post_status' => $status,
+        ]);
+        $this->setUpEventDetailsById($post);
+        $this->logoutUser();
+
+        $response = $this->requestEventDetailsById(502);
+
+        $this->assertInstanceOf(\WP_Error::class, $response);
+        $this->assertEquals('no_event', $response->get_error_code());
+        $this->assertEquals(404, $response->get_error_data()['status']);
+    }
+
+    public static function unpublishedStatusProvider(): array {
+        return [
+            'pending' => ['pending'],
+            'draft' => ['draft'],
+            'future' => ['future'],
+            'private' => ['private'],
+        ];
+    }
+
+    /**
+     * Trashed events are not served even to editors.
+     */
+    public function testGetEventDetailsByIdHidesTrashedEvent(): void {
+        $post = $this->createMockPost([
+            'ID' => 503,
+            'post_type' => 'mayo_event',
+            'post_status' => 'trash',
+        ]);
+        $this->setUpEventDetailsById($post);
+        Functions\when('current_user_can')->justReturn(true);
+
+        $response = $this->requestEventDetailsById(503);
+
+        $this->assertInstanceOf(\WP_Error::class, $response);
+        $this->assertEquals('no_event', $response->get_error_code());
+    }
+
+    /**
+     * The ID endpoint only serves mayo_event posts.
+     */
+    public function testGetEventDetailsByIdReturns404ForOtherPostTypes(): void {
+        $post = $this->createMockPost([
+            'ID' => 504,
+            'post_type' => 'post',
+            'post_status' => 'publish',
+        ]);
+        $this->setUpEventDetailsById($post);
+
+        $response = $this->requestEventDetailsById(504);
+
+        $this->assertInstanceOf(\WP_Error::class, $response);
+        $this->assertEquals('no_event', $response->get_error_code());
+    }
+
+    /**
+     * A missing event returns 404.
+     */
+    public function testGetEventDetailsByIdReturns404ForMissingEvent(): void {
+        Functions\when('get_post')->justReturn(null);
+
+        $response = $this->requestEventDetailsById(999);
+
+        $this->assertInstanceOf(\WP_Error::class, $response);
+        $this->assertEquals('no_event', $response->get_error_code());
+    }
 }

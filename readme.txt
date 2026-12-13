@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.11 =
+* Fixed Preview showing "Failed to load event details" for Pending Review and Draft events. Administrators and Editors who can edit an event can now preview it before it is published; visitors still cannot see unpublished events. [#359]
+
 = 1.9.10 =
 * Public event lists stay on published events unless the viewer can edit posts or the list is configured with another status.
 
