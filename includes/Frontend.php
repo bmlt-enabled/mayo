@@ -4,6 +4,8 @@ namespace BmltEnabled\Mayo;
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+use BmltEnabled\Mayo\Rest\EventsController;
+
 class Frontend {
     public static function init() {
         add_shortcode('mayo_event_form', [__CLASS__, 'render_event_form']);
@@ -147,20 +149,21 @@ class Frontend {
             'category_relation' => 'OR',  // AND or OR - how to match multiple categories
             'tags' => '',       // Comma-separated tag slugs
             'event_type' => '',  // Event type filter: a single type (Service/Activity/Celebration), a comma-separated include list ("Service,Activity"), or a "-" prefix to exclude ("-Celebration")
-            'status' => 'publish',  // Single event status (publish, pending)
+            'status' => 'publish',  // Event status. Anything other than publish is sent with a token.
             'service_body' => '',  // Comma-separated service body IDs
             'source_ids' => '',  // Comma-separated source IDs
             'order' => 'ASC',  // Sort order: ASC (ascending, earliest first) or DESC (descending, latest first)
             'view' => 'list',  // Default view: 'list' or 'calendar'
         ];
         $atts = shortcode_atts($defaults, $atts);
+        $status = EventsController::normalize_status_param(sanitize_text_field($atts['status']));
 
         wp_enqueue_script('mayo-public');
         wp_enqueue_style('mayo-public');
 
         // Create unique settings for this instance
         $settings_key = "mayoEventSettings_$instance";
-        wp_localize_script('mayo-public', $settings_key, [
+        $settings = [
             'timeFormat' => $atts['time_format'],
             'perPage' => intval($atts['per_page']),
             'infiniteScroll' => $atts['infinite_scroll'] === 'true',
@@ -169,12 +172,17 @@ class Frontend {
             'categoryRelation' => strtoupper($atts['category_relation']),
             'tags' => $atts['tags'],
             'eventType' => $atts['event_type'],
-            'status' => $atts['status'],
+            'status' => $status,
             'serviceBody' => $atts['service_body'],
             'sourceIds' => $atts['source_ids'],
             'order' => strtoupper($atts['order']),
             'defaultView' => $atts['view'],
-        ]);
+        ];
+        // The events API accepts this token only for the status configured here.
+        if ($status !== 'publish') {
+            $settings['statusToken'] = EventsController::create_status_token($status);
+        }
+        wp_localize_script('mayo-public', $settings_key, $settings);
 
         return sprintf(
             '<div id="mayo-event-list-%d" data-instance="%d"%s></div>',

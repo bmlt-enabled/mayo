@@ -1064,6 +1064,96 @@ class EventsController {
     }
 
     /**
+     * Canonical post_status string for event queries.
+     *
+     * Comma-separated values are trimmed and lowercased. Characters that are
+     * not part of a status slug are removed. An empty result means published
+     * events.
+     *
+     * @param mixed $status Raw status value.
+     * @return string
+     */
+    public static function normalize_status_param($status) {
+        if (!is_string($status)) {
+            return 'publish';
+        }
+
+        $parts = [];
+        foreach (explode(',', strtolower($status)) as $part) {
+            $part = preg_replace('/[^a-z0-9_-]/', '', trim($part));
+            if (is_string($part) && $part !== '') {
+                $parts[] = $part;
+            }
+        }
+
+        $parts = array_values(array_unique($parts));
+        if (empty($parts) || $parts === ['publish']) {
+            return 'publish';
+        }
+
+        return implode(',', $parts);
+    }
+
+    /**
+     * Token for a non-published status configured on the event-list shortcode.
+     *
+     * The token is derived from the site auth salt so a configured list can
+     * request that status, including from a cached page. It matches only the
+     * exact status string it was created for.
+     *
+     * @param string $status Status the shortcode is allowed to request.
+     * @return string
+     */
+    public static function create_status_token($status) {
+        $status = self::normalize_status_param($status);
+        return hash_hmac('sha256', 'mayo_event_list_status:' . $status, wp_salt('auth'));
+    }
+
+    /**
+     * Decide which post_status a public events query may use.
+     *
+     * Requests use published events unless the current user can edit posts,
+     * or the request includes the token issued for that exact status.
+     *
+     * @param array $params Request parameters.
+     * @return string
+     */
+    private static function resolve_query_status($params) {
+        $raw = (isset($params['status']) && is_string($params['status'])) ? $params['status'] : 'publish';
+        $status = self::normalize_status_param(sanitize_text_field(wp_unslash($raw)));
+
+        if ($status === 'publish' || current_user_can('edit_posts')) {
+            return $status;
+        }
+
+        $token = (isset($params['status_token']) && is_string($params['status_token']))
+            ? sanitize_text_field(wp_unslash($params['status_token']))
+            : '';
+
+        if (self::status_token_is_valid($status, $token)) {
+            return $status;
+        }
+
+        return 'publish';
+    }
+
+    /**
+     * Whether a status token was issued for this exact status.
+     *
+     * @param string $status Normalized status.
+     * @param string $token  Token from the request.
+     * @return bool
+     */
+    private static function status_token_is_valid($status, $token) {
+        $token = trim((string) $token);
+        if ($token === '') {
+            return false;
+        }
+
+        return hash_equals(self::create_status_token($status), $token);
+    }
+
+    /**
      * Get local events with filtering
      *
      * @param array $params Query parameters
@@ -1079,7 +1169,7 @@ class EventsController {
             }
         }
 
-        $status = isset($params['status']) ? sanitize_text_field(wp_unslash($params['status'])) : 'publish';
+        $status = self::resolve_query_status($params);
         $eventType = isset($params['event_type']) ? sanitize_text_field(wp_unslash($params['event_type'])) : '';
         $serviceBody = isset($params['service_body']) ? sanitize_text_field(wp_unslash($params['service_body'])) : '';
         $relation = isset($params['relation']) ? sanitize_text_field(wp_unslash($params['relation'])) : 'AND';

@@ -3,6 +3,7 @@
 namespace BmltEnabled\Mayo\Tests\Unit;
 
 use BmltEnabled\Mayo\Frontend;
+use BmltEnabled\Mayo\Rest\EventsController;
 use Brain\Monkey\Functions;
 
 class FrontendTest extends TestCase {
@@ -472,5 +473,54 @@ class FrontendTest extends TestCase {
         Frontend::enqueue_scripts();
 
         $this->assertContains('mayo-public', $enqueuedScripts);
+    }
+
+    /**
+     * Published lists do not need a status token.
+     */
+    public function testRenderEventListOmitsStatusTokenForPublishedEvents(): void {
+        Functions\when('shortcode_atts')->alias(function ($defaults, $atts) {
+            return array_merge($defaults, $atts);
+        });
+        Functions\when('wp_salt')->justReturn('test-auth-salt');
+
+        $localized = $this->captureEventListSettings([]);
+
+        $this->assertSame('publish', $localized['status']);
+        $this->assertArrayNotHasKey('statusToken', $localized);
+    }
+
+    /**
+     * A shortcode configured with another status carries a token for that status.
+     */
+    public function testRenderEventListAddsStatusTokenForConfiguredStatus(): void {
+        Functions\when('shortcode_atts')->alias(function ($defaults, $atts) {
+            return array_merge($defaults, $atts);
+        });
+        Functions\when('wp_salt')->justReturn('test-auth-salt');
+
+        $localized = $this->captureEventListSettings(['status' => 'Pending']);
+
+        $this->assertSame('pending', $localized['status']);
+        $this->assertSame(EventsController::create_status_token('pending'), $localized['statusToken']);
+    }
+
+    /**
+     * @param array $atts Shortcode attributes.
+     * @return array
+     */
+    private function captureEventListSettings(array $atts): array {
+        $localized = null;
+        Functions\when('wp_localize_script')->alias(function ($handle, $name, $data) use (&$localized) {
+            if (strpos($name, 'mayoEventSettings_') === 0) {
+                $localized = $data;
+            }
+            return true;
+        });
+
+        Frontend::render_event_list($atts);
+
+        $this->assertIsArray($localized);
+        return $localized;
     }
 }

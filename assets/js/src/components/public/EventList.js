@@ -124,6 +124,36 @@ const EventList = ({ widget = false, settings = {} }) => {
         return urlParams.has(key) ? urlParams.get(key) : defaultValue;
     };
 
+    // Compare status values the same way the events API canonicalizes them,
+    // so a page URL that repeats the shortcode status still carries its token.
+    const canonicalStatus = (value) => {
+        const parts = [];
+        String(value || '')
+            .toLowerCase()
+            .split(',')
+            .forEach((part) => {
+                const cleaned = part.trim().replace(/[^a-z0-9_-]/g, '');
+                if (cleaned && !parts.includes(cleaned)) {
+                    parts.push(cleaned);
+                }
+            });
+        if (parts.length === 0 || (parts.length === 1 && parts[0] === 'publish')) {
+            return 'publish';
+        }
+        return parts.join(',');
+    };
+
+    const resolveStatusRequest = () => {
+        const configuredStatus = settings?.status || 'publish';
+        const queryStatus = getQueryStringValue('status');
+        const status = queryStatus !== null ? queryStatus : configuredStatus;
+        const matchesConfigured = canonicalStatus(status) === canonicalStatus(configuredStatus);
+        return {
+            status: matchesConfigured ? configuredStatus : status,
+            statusToken: matchesConfigured ? (settings?.statusToken || '') : '',
+        };
+    };
+
     // Effective infinite-scroll setting: the querystring overrides the shortcode.
     const infiniteScrollEnabled = getQueryStringValue('infinite_scroll') !== null
         ? getQueryStringValue('infinite_scroll') === 'true'
@@ -330,7 +360,7 @@ const EventList = ({ widget = false, settings = {} }) => {
 
     const buildEventsQueryParams = (extra = {}) => {
         const params = new URLSearchParams();
-        const status = getQueryStringValue('status') !== null ? getQueryStringValue('status') : (settings?.status || 'publish');
+        const { status, statusToken } = resolveStatusRequest();
         const relation = getQueryStringValue('relation') !== null ? getQueryStringValue('relation') : (settings?.relation || 'AND');
         const categoryRelation = getQueryStringValue('category_relation') !== null ? getQueryStringValue('category_relation') : (settings?.categoryRelation || 'OR');
         const sourceIds = getQueryStringValue('source_ids') !== null ? getQueryStringValue('source_ids') : (settings?.sourceIds || '');
@@ -338,6 +368,9 @@ const EventList = ({ widget = false, settings = {} }) => {
         const order = getQueryStringValue('order') !== null ? getQueryStringValue('order') : (settings?.order || 'ASC');
 
         params.append('status', status);
+        if (statusToken) {
+            params.append('status_token', statusToken);
+        }
         params.append('event_type', resolveFilterValue('event_type', 'event_type', 'eventType'));
         params.append('service_body', resolveFilterValue('service_body', 'service_body', 'serviceBody'));
         params.append('relation', relation);
@@ -468,9 +501,12 @@ const EventList = ({ widget = false, settings = {} }) => {
     const fetchFacets = async () => {
         try {
             const params = new URLSearchParams();
-            const status = getQueryStringValue('status') !== null ? getQueryStringValue('status') : (settings?.status || 'publish');
+            const { status, statusToken } = resolveStatusRequest();
             const sourceIds = getQueryStringValue('source_ids') !== null ? getQueryStringValue('source_ids') : (settings?.sourceIds || '');
             params.append('status', status);
+            if (statusToken) {
+                params.append('status_token', statusToken);
+            }
             if (settings?.eventType) params.append('event_type', settings.eventType);
             if (settings?.serviceBody) params.append('service_body', settings.serviceBody);
             if (settings?.categories) params.append('categories', settings.categories);
