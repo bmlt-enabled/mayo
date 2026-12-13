@@ -94,6 +94,31 @@ class AdminTest extends TestCase {
     }
 
     /**
+     * Test the Mayo menu is reachable by Editors while settings stay admin-only (#355)
+     */
+    public function testAddMenuGatesEachPageOnItsOwnCapability(): void {
+        $capabilities = [];
+
+        Functions\when('add_menu_page')->alias(function($page_title, $menu_title, $capability, $menu_slug) use (&$capabilities) {
+            $capabilities[$menu_slug] = $capability;
+        });
+        Functions\when('add_submenu_page')->alias(function($parent_slug, $page_title, $menu_title, $capability, $menu_slug) use (&$capabilities) {
+            $capabilities[$menu_slug] = $capability;
+        });
+
+        Admin::add_menu();
+
+        // The Events list lives under the top-level menu, so it must not require manage_options.
+        $this->assertSame('edit_posts', $capabilities['mayo-events']);
+        $this->assertSame('edit_posts', $capabilities['mayo-shortcodes']);
+        $this->assertSame('edit_posts', $capabilities['mayo-css-classes']);
+
+        $this->assertSame('manage_options', $capabilities['mayo-settings']);
+        $this->assertSame('manage_options', $capabilities['mayo-subscribers']);
+        $this->assertSame('manage_options', $capabilities['mayo-api-docs']);
+    }
+
+    /**
      * Test render_admin_page outputs div
      */
     public function testRenderAdminPageOutputsDiv(): void {

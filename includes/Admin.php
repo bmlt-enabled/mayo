@@ -5,6 +5,21 @@ namespace BmltEnabled\Mayo;
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 class Admin {
+    /**
+     * Capability for the Mayo menu and the pages content editors use.
+     *
+     * Matches the default capability of the mayo_event and mayo_announcement
+     * post types (capability_type 'post'), so anyone who can edit posts
+     * (Editors, Authors, Contributors) can reach the Mayo menu and the Events
+     * list. WordPress still applies edit_others_posts / publish_posts per event.
+     */
+    const CONTENT_CAPABILITY = 'edit_posts';
+
+    /**
+     * Capability for plugin-wide configuration (Settings, Subscribers, API).
+     */
+    const SETTINGS_CAPABILITY = 'manage_options';
+
     public static function init() {
         // Register post type on init
         add_action('init', [__CLASS__, 'register_post_type'], 0); // Priority 0 to ensure it runs early
@@ -59,11 +74,21 @@ class Admin {
             ]);
         }
 
+    /**
+     * Register the Mayo admin menu.
+     *
+     * The Events and Announcements list screens hang off this top-level menu
+     * (show_in_menu => 'mayo-events'). WordPress marks every screen under a
+     * top-level menu as forbidden when the user lacks that menu's capability,
+     * so the top-level menu must use CONTENT_CAPABILITY or Editors get
+     * "Sorry, you are not allowed to access this page." on the Events list
+     * (#355). Each submenu page is gated on its own capability.
+     */
     public static function add_menu() {
         add_menu_page(
             __('Mayo', 'mayo-events-manager'),
             __('Mayo', 'mayo-events-manager'),
-            'manage_options',
+            self::CONTENT_CAPABILITY,
             'mayo-events',
             [__CLASS__, 'render_admin_page'],
             'dashicons-calendar',
@@ -75,7 +100,7 @@ class Admin {
             'mayo-events',
             __('Subscribers', 'mayo-events-manager'),
             __('Subscribers', 'mayo-events-manager'),
-            'manage_options',
+            self::SETTINGS_CAPABILITY,
             'mayo-subscribers',
             [__CLASS__, 'render_subscribers_page'],
             11 // Right after Announcements (which is around position 10)
@@ -85,7 +110,7 @@ class Admin {
             'mayo-events',
             __('Shortcodes', 'mayo-events-manager'),
             __('Shortcodes', 'mayo-events-manager'),
-            'manage_options',
+            self::CONTENT_CAPABILITY,
             'mayo-shortcodes',
             [__CLASS__, 'render_shortcodes_page']
         );
@@ -94,7 +119,7 @@ class Admin {
             'mayo-events',
             __('Mayo Settings', 'mayo-events-manager'),
             __('Settings', 'mayo-events-manager'),
-            'manage_options',
+            self::SETTINGS_CAPABILITY,
             'mayo-settings',
             [__CLASS__, 'render_settings_page']
         );
@@ -103,7 +128,7 @@ class Admin {
             'mayo-events',
             __('CSS Classes', 'mayo-events-manager'),
             __('CSS Classes', 'mayo-events-manager'),
-            'manage_options',
+            self::CONTENT_CAPABILITY,
             'mayo-css-classes',
             [__CLASS__, 'render_css_classes_page']
         );
@@ -112,7 +137,7 @@ class Admin {
             'mayo-events',
             __('API Documentation', 'mayo-events-manager'),
             __('API', 'mayo-events-manager'),
-            'manage_options',
+            self::SETTINGS_CAPABILITY,
             'mayo-api-docs',
             [__CLASS__, 'render_api_docs_page']
         );
