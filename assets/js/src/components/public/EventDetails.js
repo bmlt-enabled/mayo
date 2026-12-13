@@ -4,6 +4,39 @@ import { useEventProvider } from '../providers/EventProvider';
 import { formatTime, formatTimezone, formatRecurringPattern, apiFetch } from '../../util';
 import LocationAddress from './LocationAddress';
 
+/**
+ * Work out which REST request loads the event shown on this page.
+ *
+ * The details template passes the event's post ID (and whether this is a
+ * preview) on the root element. Previews of unpublished events have URLs
+ * such as `?post_type=mayo_event&p=123&preview=true` with no slug in the
+ * path, so the ID is the only reliable way to find them. Preview requests
+ * send the REST nonce so WordPress knows the logged-in editor; the server
+ * returns unpublished events only to users who can edit them.
+ *
+ * @param {HTMLElement|null} root     The #mayo-details-root element.
+ * @param {string}           pathname The current window.location.pathname.
+ * @returns {{endpoint: string, options: Object}|null}
+ */
+export const getEventRequest = (root, pathname) => {
+    const eventId = parseInt(root?.dataset?.eventId, 10);
+    if (eventId > 0) {
+        const isPreview = root.dataset.preview === '1';
+        return {
+            endpoint: `/event-by-id/${eventId}`,
+            options: isPreview ? { authenticated: true } : {},
+        };
+    }
+
+    // Fallback: the slug from a /mayo/<slug>/ permalink.
+    const pathParts = (pathname || '').split('/').filter(Boolean);
+    const eventSlug = pathParts[pathParts.length - 1];
+    if (!eventSlug) {
+        return null;
+    }
+    return { endpoint: `/event/${encodeURIComponent(eventSlug)}`, options: {} };
+};
+
 const EventDetails = () => {
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -14,10 +47,15 @@ const EventDetails = () => {
     useEffect(() => {
         const fetchEvent = async () => {
             try {
-                const pathParts = window.location.pathname.split('/');
-                const eventSlug = pathParts[pathParts.length - 2];
+                const request = getEventRequest(
+                    document.getElementById('mayo-details-root'),
+                    window.location.pathname
+                );
+                if (!request) {
+                    throw new Error(__('Event not found', 'mayo-events-manager'));
+                }
 
-                const response = await apiFetch(`/event/${eventSlug}`);
+                const response = await apiFetch(request.endpoint, request.options);
                 if (response) {
                     setEvent(response);
                     // Linked announcements are now included in the event response

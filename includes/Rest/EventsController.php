@@ -60,6 +60,12 @@ class EventsController {
             'permission_callback' => '__return_true',
         ]);
 
+        register_rest_route('event-manager/v1', '/event-by-id/(?P<id>\d+)', [
+            'methods' => 'GET',
+            'callback' => [__CLASS__, 'get_event_details_by_id'],
+            'permission_callback' => '__return_true',
+        ]);
+
         register_rest_route('event-manager/v1', '/events/search', [
             'methods' => 'GET',
             'callback' => [__CLASS__, 'search_events'],
@@ -547,6 +553,48 @@ class EventsController {
         }
 
         return new \WP_Error('no_event', 'Event not found', ['status' => 404]);
+    }
+
+    /**
+     * Get event details by post ID.
+     *
+     * Used by the event details page, including previews of unpublished
+     * (Pending Review, Draft, Scheduled) events, whose URLs have no
+     * `/mayo/<slug>/` path. Published events are returned to anyone, the
+     * same as the slug endpoint. Any other status is returned only to a
+     * user who can edit the event; everyone else gets the same 404 as a
+     * missing event, so unpublished events are never exposed.
+     *
+     * @param \WP_REST_Request $request
+     * @return \WP_REST_Response|\WP_Error
+     */
+    public static function get_event_details_by_id($request) {
+        $id = intval($request['id']);
+        $post = $id > 0 ? get_post($id) : null;
+
+        if (!$post || $post->post_type !== 'mayo_event' || !self::current_user_can_view_event($post)) {
+            return new \WP_Error('no_event', 'Event not found', ['status' => 404]);
+        }
+
+        return rest_ensure_response(self::format_event($post));
+    }
+
+    /**
+     * Whether the current user may see an event's details.
+     *
+     * @param \WP_Post $post
+     * @return bool
+     */
+    private static function current_user_can_view_event($post) {
+        if ($post->post_status === 'publish') {
+            return true;
+        }
+
+        if (in_array($post->post_status, ['trash', 'auto-draft', 'inherit'], true)) {
+            return false;
+        }
+
+        return current_user_can('edit_post', $post->ID);
     }
 
     /**
