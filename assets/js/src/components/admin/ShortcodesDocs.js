@@ -101,7 +101,7 @@ const ShortcodesDocs = () => {
                             <td>Shows events with a given status</td>
                             <td>publish</td>
                             <td>publish, pending</td>
-                            <td>Yes (only one status at a time)</td>
+                            <td>Logged-in editors</td>
                         </tr>
                         <tr>
                             <td>service_body</td>
@@ -156,10 +156,11 @@ const ShortcodesDocs = () => {
                 <p><em>Shows all events except those with the "announcements" or "alerts" categories, excludes the "archived" tag, and hides "Celebration" events (leaving Service and Activity).</em></p>
 
                 <h3>Example with Querystring Overrides</h3>
-                <pre><code>https://example.com/events?status=pending&categories=meetings,workshops&event_type=Service&service_body="1,2,3"&source_ids=local,source_123&archive=true&order=DESC&timezone=America/New_York&infinite_scroll=false&per_page=20&view=calendar</code></pre>
+                <pre><code>https://example.com/events?categories=meetings,workshops&event_type=Service&service_body="1,2,3"&source_ids=local,source_123&archive=true&order=DESC&timezone=America/New_York&infinite_scroll=false&per_page=20&view=calendar</code></pre>
                 
                 <h3>Notes</h3>
                 <ul className="ul-disc">
+                    <li>The <code>status</code> attribute sets which events the list requests. Visitors keep that status; logged-in editors can still pass <code>status</code> on the page URL.</li>
                     <li>Prefix category or tag slugs with a minus sign (-) to exclude them from the event list</li>
                     <li>You can mix inclusions and exclusions: <code>categories="meetings,-cancelled"</code> shows meetings but not cancelled ones</li>
                     <li>The <code>view</code> parameter allows you to display events in either a list or calendar format. Users can toggle between views using the buttons in the header.</li>

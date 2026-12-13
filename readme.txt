@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.10 =
+* Public event lists stay on published events unless the viewer can edit posts or the list is configured with another status.
+
 = 1.9.9 =
 * Added a Portuguese (Portugal) translation (pt_PT) covering all admin screens, the public event and announcement forms, subscription pages, and emails, including the strings rendered by JavaScript. The translations are best-guess European Portuguese and a review by a native speaker is welcome. [#348]
 

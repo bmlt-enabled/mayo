@@ -76,7 +76,7 @@ const ApiDocs = () => {
                             <td><code>status</code></td>
                             <td>string</td>
                             <td>publish</td>
-                            <td>Post status filter (<code>publish</code>, <code>pending</code>)</td>
+                            <td>Post status. <code>publish</code> by default. Logged-in editors, and event lists configured with another status, can request that status.</td>
                         </tr>
                         <tr>
                             <td><code>event_type</code></td>
