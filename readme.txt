@@ -189,6 +189,7 @@ This project is licensed under the GPL v2 or later.
 
 = 1.9.11 =
 * Fixed Preview showing "Failed to load event details" for Pending Review and Draft events. Administrators and Editors who can edit an event can now preview it before it is published; visitors still cannot see unpublished events. [#359]
+* Fixed Editors (and other users who can edit posts) getting "Sorry, you are not allowed to access this page." on the Mayo Events list. The Mayo menu, Events, Announcements, Shortcodes and CSS Classes pages are now available to anyone who can edit posts; Settings, Subscribers and API pages stay Administrator-only. [#355]
 
 = 1.9.10 =
 * Public event lists stay on published events unless the viewer can edit posts or the list is configured with another status.
