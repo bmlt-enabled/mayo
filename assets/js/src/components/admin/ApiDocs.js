@@ -362,7 +362,14 @@ const ApiDocs = () => {
                 <pre><code>POST {baseUrl}/wp-json/event-manager/v1/submit-event</code></pre>
 
                 <h3>Authentication</h3>
-                <p>This endpoint is publicly accessible (no authentication required).</p>
+                <p>
+                    This endpoint does not require a login, but it only accepts submissions from the public form.
+                    Each request must include a <code>mayo_form_token</code> field holding a token from{' '}
+                    <code>GET /form-token</code> that is at least a few seconds old and has not been used before,
+                    and must leave the hidden <code>mayo_website</code> field empty. Each IP address may submit
+                    up to 10 times per hour. Requests from logged-in users who can edit posts (for example with an
+                    application password) skip these checks. The same rules apply to <code>POST /submit-announcement</code>.
+                </p>
 
                 <h3>Request Body (multipart/form-data)</h3>
                 <table className="widefat">

@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEventProvider } from '../providers/EventProvider';
 import { apiFetch } from '../../util';
 import TimeField from './TimeField';
+import { useSubmissionGuard } from './useSubmissionGuard';
 
 const AnnouncementForm = () => {
     // Get the settings from the data attribute
@@ -127,6 +128,7 @@ const AnnouncementForm = () => {
         phone: ''
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const submissionGuard = useSubmissionGuard();
     const [message, setMessage] = useState(null);
     const [categories, setCategories] = useState([]);
     const [tags, setTags] = useState([]);
@@ -247,6 +249,7 @@ const AnnouncementForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        let requestSent = false;
         setIsSubmitting(true);
         setMessage(null);
 
@@ -295,10 +298,14 @@ const AnnouncementForm = () => {
                 }
             });
 
+            // Anti-bot token and honeypot (#364)
+            submissionGuard.appendTo(data);
+
             const nonce = window.mayoApiSettings?.nonce ||
                          document.querySelector('#_wpnonce')?.value ||
                          window.wpApiSettings?.nonce;
 
+            requestSent = true;
             const result = await apiFetch('/submit-announcement', {
                 method: 'POST',
                 body: data,
@@ -344,6 +351,10 @@ const AnnouncementForm = () => {
             });
         } finally {
             setIsSubmitting(false);
+            // Each form token is single-use; get a fresh one for the next submit.
+            if (requestSent) {
+                submissionGuard.refresh();
+            }
         }
     };
 
@@ -447,6 +458,7 @@ const AnnouncementForm = () => {
     return (
         <div className="mayo-announcement-form">
             <form onSubmit={handleSubmit}>
+                {submissionGuard.honeypotField}
                 <div className="mayo-form-field">
                     <label htmlFor="title">
                         {__('Announcement Title', 'mayo-events-manager')} {isFieldRequired('title') && '*'}

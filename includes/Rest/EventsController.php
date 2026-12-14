@@ -12,6 +12,7 @@ use BmltEnabled\Mayo\Rest\Helpers\FileUpload;
 use BmltEnabled\Mayo\Rest\Helpers\EmailNotification;
 use BmltEnabled\Mayo\Rest\Helpers\ParallelHttp;
 use BmltEnabled\Mayo\Rest\Helpers\ServiceBodyLookup;
+use BmltEnabled\Mayo\Rest\Helpers\SubmissionGuard;
 
 /**
  * REST API controller for events
@@ -37,8 +38,8 @@ class EventsController {
         register_rest_route('event-manager/v1', '/submit-event', [
             'methods' => 'POST',
             'callback' => [__CLASS__, 'submit_event'],
-            'permission_callback' => function() {
-                return true;
+            'permission_callback' => function($request) {
+                return SubmissionGuard::check($request, 'event');
             },
         ]);
 

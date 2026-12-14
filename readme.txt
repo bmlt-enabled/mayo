@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.12 =
+* Fixed bots being able to create pending events and announcements (and trigger admin notification emails) by posting straight to the submit endpoints without loading the form. The public Submit Event and Submit Announcement forms now carry a hidden honeypot field and a signed, single-use form token that must be a few seconds old, and each IP address is limited to 10 submissions per hour. The checks work on cached pages and for logged-out visitors, and logged-in users who can edit posts skip them. Developers can tune or extend the checks with the `mayo_submission_rate_limit`, `mayo_submission_rate_window`, `mayo_submission_min_fill_seconds`, `mayo_submission_token_ttl`, `mayo_submission_client_ip`, `mayo_validate_submission` and `mayo_submission_guard_enabled` filters. [#364]
+
 = 1.9.11 =
 * Fixed Preview showing "Failed to load event details" for Pending Review and Draft events. Administrators and Editors who can edit an event can now preview it before it is published; visitors still cannot see unpublished events. [#359]
 * Fixed Editors (and other users who can edit posts) getting "Sorry, you are not allowed to access this page." on the Mayo Events list. The Mayo menu, Events, Announcements, Shortcodes and CSS Classes pages are now available to anyone who can edit posts; Settings, Subscribers and API pages stay Administrator-only. [#355]

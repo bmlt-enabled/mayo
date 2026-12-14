@@ -4,6 +4,7 @@ import { useEventProvider } from '../providers/EventProvider';
 import { apiFetch, getInitialMonthlyDate, getInitialWeekdayPattern } from '../../util';
 import TimeField from './TimeField';
 import { getTimezonesByRegion, getUserTimezone } from '../../timezones';
+import { useSubmissionGuard } from './useSubmissionGuard';
 
 const EventForm = () => {
     // Get the settings from the data attribute
@@ -142,6 +143,7 @@ const EventForm = () => {
         }
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const submissionGuard = useSubmissionGuard();
     const [message, setMessage] = useState(null);
     const [categories, setCategories] = useState([]);
     const [tags, setTags] = useState([]);
@@ -267,6 +269,7 @@ const EventForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        let requestSent = false;
         setIsSubmitting(true);
         setMessage(null);
 
@@ -319,10 +322,14 @@ const EventForm = () => {
                 }
             });
 
+            // Anti-bot token and honeypot (#364)
+            submissionGuard.appendTo(data);
+
             const nonce = window.mayoApiSettings?.nonce || 
                          document.querySelector('#_wpnonce')?.value || 
                          window.wpApiSettings?.nonce;
 
+            requestSent = true;
             const result = await apiFetch('/submit-event', {
                 method: 'POST',
                 body: data,
@@ -387,6 +394,10 @@ const EventForm = () => {
             });
         } finally {
             setIsSubmitting(false);
+            // Each form token is single-use; get a fresh one for the next submit.
+            if (requestSent) {
+                submissionGuard.refresh();
+            }
         }
     };
 
@@ -531,6 +542,7 @@ const EventForm = () => {
     return (
         <div className="mayo-event-form">
             <form onSubmit={handleSubmit}>
+                {submissionGuard.honeypotField}
                 <div className="mayo-form-field">
                     <label htmlFor="event_name">
                         {__('Event Name', 'mayo-events-manager')} {isFieldRequired('event_name') && '*'}
