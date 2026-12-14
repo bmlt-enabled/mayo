@@ -1,6 +1,6 @@
 import { useState, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { formatTimezone, apiFetch } from '../../util'; // Import the helper function
+import { formatTimezone, apiFetch, getEventLink } from '../../util'; // Import the helper function
 import { useEventProvider } from '../providers/EventProvider';
 import { getUserTimezone } from '../../timezones';
 
@@ -68,7 +68,7 @@ const EventArchive = () => {
 
                                     <div className="mayo-archive-event-details">
                                         <h2 className="mayo-archive-event-title">
-                                            <a href={event.link} dangerouslySetInnerHTML={{ __html: event.title.rendered }} />
+                                            <a href={getEventLink(event)} dangerouslySetInnerHTML={{ __html: event.title.rendered }} />
                                         </h2>
 
                                         <div className="mayo-archive-event-meta">
@@ -127,7 +127,7 @@ const EventArchive = () => {
                                             <p><strong>{__('Service Body:', 'mayo-events-manager')}</strong> {getServiceBodyName(event.meta.service_body)}</p>
                                         )}
 
-                                        <a href={event.link} className="mayo-archive-event-link">
+                                        <a href={getEventLink(event)} className="mayo-archive-event-link">
                                             {__('View Event Details', 'mayo-events-manager')}
                                         </a>
                                     </div>

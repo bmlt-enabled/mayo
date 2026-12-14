@@ -552,11 +552,7 @@ class EventsController {
             $event = self::format_event($post);
             wp_reset_postdata();
 
-            // Recurring events: show the requested (?date=YYYY-MM-DD) or next upcoming occurrence.
-            $requested = isset($request['date']) ? sanitize_text_field($request['date']) : '';
-            $event = self::apply_occurrence($post, $event, $requested, wp_date('Y-m-d'));
-
-            return rest_ensure_response($event);
+            return rest_ensure_response(self::apply_requested_occurrence($post, $event, $request));
         }
 
         return new \WP_Error('no_event', 'Event not found', ['status' => 404]);
@@ -583,7 +579,25 @@ class EventsController {
             return new \WP_Error('no_event', 'Event not found', ['status' => 404]);
         }
 
-        return rest_ensure_response(self::format_event($post));
+        return rest_ensure_response(self::apply_requested_occurrence($post, self::format_event($post), $request));
+    }
+
+    /**
+     * Show the occurrence a details request asks for. [#351]
+     *
+     * Recurring events get the occurrence starting on the request's
+     * `date` (YYYY-MM-DD) parameter, or the next upcoming one.
+     *
+     * @param \WP_Post        $post    Event post.
+     * @param array           $event   Formatted event (from format_event).
+     * @param \WP_REST_Request $request Details request.
+     * @return array
+     */
+    private static function apply_requested_occurrence($post, $event, $request) {
+        $requested = isset($request['date']) && is_string($request['date'])
+            ? sanitize_text_field($request['date'])
+            : '';
+        return self::apply_occurrence($post, $event, $requested, new DateTime('now', wp_timezone()));
     }
 
     /**
@@ -608,18 +622,20 @@ class EventsController {
      * Swap a recurring event's stored start/end dates for those of one occurrence.
      *
      * Picks the occurrence starting on $requested_date if it exists, otherwise the
-     * first occurrence that has not finished by $today (so multi-day occurrences in
-     * progress still count). Skipped occurrences and dates after the recurrence end
-     * date are never returned. If no occurrence qualifies, the event is returned as stored.
-     * Non-recurring events are returned unchanged.
+     * first occurrence that has not ended by $now (so a multi-day occurrence in
+     * progress still counts, and today's occurrence moves on once its end time
+     * has passed). Skipped occurrences, including a skipped series start date, and
+     * dates after the recurrence end date are never returned. If no occurrence
+     * qualifies, the event is returned as stored. Non-recurring events are
+     * returned unchanged.
      *
-     * @param \WP_Post $post Event post
-     * @param array $event Formatted event (from format_event)
-     * @param string $requested_date Requested occurrence start date (Y-m-d) or ''
-     * @param string $today Current date (Y-m-d) in the site timezone
+     * @param \WP_Post           $post           Event post
+     * @param array              $event          Formatted event (from format_event)
+     * @param string             $requested_date Requested occurrence start date (Y-m-d) or ''
+     * @param \DateTimeInterface $now            Current time
      * @return array
      */
-    public static function apply_occurrence($post, $event, $requested_date, $today) {
+    public static function apply_occurrence($post, $event, $requested_date, $now) {
         $pattern = get_post_meta($post->ID, 'recurring_pattern', true);
         if (empty($pattern) || !is_array($pattern) || empty($pattern['type']) || $pattern['type'] === 'none') {
             return $event;
@@ -636,28 +652,69 @@ class EventsController {
             return $event;
         }
 
-        // The series start date is itself the first occurrence.
-        $first = $event;
-        $first['recurring'] = true;
-        array_unshift($occurrences, $first);
+        // The series start date is itself the first occurrence, unless it was skipped.
+        $skipped = get_post_meta($post->ID, 'skipped_occurrences', true);
+        if (!is_array($skipped) || !in_array($stored_start, $skipped, true)) {
+            $first = $event;
+            $first['recurring'] = true;
+            array_unshift($occurrences, $first);
+        }
 
         $valid_request = preg_match('/^\d{4}-\d{2}-\d{2}$/', $requested_date) === 1;
         $next = null;
         foreach ($occurrences as $occurrence) {
             $start = $occurrence['meta']['event_start_date'] ?? '';
-            $end = $occurrence['meta']['event_end_date'] ?? '';
-            if ($end === '' || $end < $start) {
-                $end = $start;
-            }
             if ($valid_request && $start === $requested_date) {
                 return $occurrence;
             }
-            if ($next === null && $end >= $today) {
+            if ($next === null && !self::occurrence_has_ended($occurrence, $now)) {
                 $next = $occurrence;
+                if (!$valid_request) {
+                    break;
+                }
             }
         }
 
         return $next ?? $event;
+    }
+
+    /**
+     * Whether an occurrence's end (date and time, in the event's timezone) is before $now.
+     *
+     * Matches the event list: with no end time, the occurrence lasts until the end of its last day.
+     *
+     * @param array              $occurrence Formatted occurrence
+     * @param \DateTimeInterface $now        Current time
+     * @return bool
+     */
+    private static function occurrence_has_ended($occurrence, $now) {
+        $meta = $occurrence['meta'] ?? [];
+        $start = $meta['event_start_date'] ?? '';
+        $end = $meta['event_end_date'] ?? '';
+        if ($end === '' || $end < $start) {
+            $end = $start;
+        }
+        if ($end === '') {
+            return true;
+        }
+
+        try {
+            $tz = !empty($meta['timezone']) ? new \DateTimeZone($meta['timezone']) : wp_timezone();
+        } catch (\Exception $e) {
+            $tz = wp_timezone();
+        }
+
+        $end_time = !empty($meta['event_end_time']) ? $meta['event_end_time'] : '23:59:59';
+        $parts = explode(':', $end_time);
+
+        try {
+            $ends_at = new DateTime($end, $tz);
+        } catch (\Exception $e) {
+            return true;
+        }
+        $ends_at->setTime((int)($parts[0] ?? 23), (int)($parts[1] ?? 59), (int)($parts[2] ?? 59));
+
+        return $ends_at < $now;
     }
 
     /**
