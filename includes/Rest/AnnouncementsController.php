@@ -8,6 +8,7 @@ use BmltEnabled\Mayo\Announcement;
 use BmltEnabled\Mayo\Rest\Helpers\TaxonomyQuery;
 use BmltEnabled\Mayo\Rest\Helpers\FileUpload;
 use BmltEnabled\Mayo\Rest\Helpers\EmailNotification;
+use BmltEnabled\Mayo\Rest\Helpers\SubmissionGuard;
 
 /**
  * REST API controller for announcement management
@@ -43,7 +44,9 @@ class AnnouncementsController {
         register_rest_route('event-manager/v1', '/submit-announcement', [
             'methods' => 'POST',
             'callback' => [__CLASS__, 'submit_announcement'],
-            'permission_callback' => '__return_true',
+            'permission_callback' => function($request) {
+                return SubmissionGuard::check($request, 'announcement');
+            },
         ]);
     }
 

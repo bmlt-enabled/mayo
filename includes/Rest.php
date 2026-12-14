@@ -8,6 +8,7 @@ use BmltEnabled\Mayo\Rest\EventsController;
 use BmltEnabled\Mayo\Rest\AnnouncementsController;
 use BmltEnabled\Mayo\Rest\SubscribersController;
 use BmltEnabled\Mayo\Rest\SettingsController;
+use BmltEnabled\Mayo\Rest\Helpers\SubmissionGuard;
 
 /**
  * REST API orchestrator
@@ -32,6 +33,7 @@ class Rest {
         AnnouncementsController::register_routes();
         SubscribersController::register_routes();
         SettingsController::register_routes();
+        SubmissionGuard::register_routes();
     }
 
     // ========================================================================
