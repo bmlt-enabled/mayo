@@ -12,8 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * iCal and external feeds are unaffected. Linking an event to a saved location also stores a hidden `_mayo_location_id`
  * reference on the event, which lets edits to a location be offered to the events that use it.
  *
- * Everything here is admin-side only: the public event form stays free text and saved locations are never exposed
- * through the REST API.
+ * Saved locations are only available in wp-admin to users who can edit posts: the public event form stays free text
+ * and there is no REST route for them. The picker lives in the event's block editor sidebar (LocationPicker.js), so it
+ * changes the same meta the editor saves.
  */
 class Locations {
     const POST_TYPE = 'mayo_location';
@@ -31,13 +32,16 @@ class Locations {
         // Meta boxes
         add_action('add_meta_boxes', [__CLASS__, 'add_meta_boxes']);
         add_action('save_post_' . self::POST_TYPE, [__CLASS__, 'save_location'], 10, 2);
-        add_action('save_post_mayo_event', [__CLASS__, 'save_event_location'], 10, 2);
+
+        // Picker in the event's block editor sidebar
+        add_action('init', [__CLASS__, 'register_link_meta']);
+        add_action('enqueue_block_editor_assets', [__CLASS__, 'localize_editor_data'], 20);
 
         // Deleting a location keeps the copied text on events and drops the link
         add_action('before_delete_post', [__CLASS__, 'handle_location_deleted']);
 
-        // "Save as location" button on the event screen
-        add_action('admin_post_mayo_save_location', [__CLASS__, 'handle_save_as_location']);
+        // "Save as location" button in the event sidebar
+        add_action('wp_ajax_mayo_save_location', [__CLASS__, 'handle_save_as_location']);
     }
 
     /**
@@ -70,26 +74,68 @@ class Locations {
         ]);
     }
 
-    /* ------------------------------------------------------------------
-     * Matching helpers
-     * ---------------------------------------------------------------- */
+    /**
+     * The event's link to a saved location. The editor needs it over REST; everyone else reads 0.
+     */
+    public static function register_link_meta() {
+        register_post_meta('mayo_event', self::LINK_META, [
+            'single' => true,
+            'type' => 'integer',
+            'default' => 0,
+            'sanitize_callback' => 'absint',
+            'auth_callback' => function () {
+                return current_user_can('edit_posts');
+            },
+            'show_in_rest' => [
+                'prepare_callback' => [__CLASS__, 'prepare_link_meta'],
+            ],
+        ]);
+    }
+
+    public static function prepare_link_meta($value) {
+        return current_user_can('edit_posts') ? (int) $value : 0;
+    }
 
     /**
-     * Normalize an address to "house-number [direction] street-word" for near-match checks,
-     * e.g. "245 Maple Street #5, Manchester" => "245 maple".
+     * A location's name as typed. get_the_title() would texturize quotes and dashes into HTML entities.
      *
-     * @param string $address Typed address.
-     * @return string Key, or an empty string when the address has no leading house number.
+     * @param int $location_id Location ID.
+     * @return string
      */
-    public static function address_key($address) {
-        $a = strtolower(wp_strip_all_tags((string) $address));
-        $a = preg_replace('/[^a-z0-9\s]/', ' ', $a);
-        $a = preg_replace('/\s+/', ' ', trim($a));
-        if (!preg_match('/^(\d+)\s+((?:n|s|e|w|north|south|east|west)\s+)?([a-z0-9]+)/', $a, $m)) {
-            return '';
+    public static function get_name($location_id) {
+        return html_entity_decode((string) get_post_field('post_title', $location_id, 'raw'), ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * A location as the editor needs it.
+     *
+     * @param int $location_id Location ID.
+     * @return array{id:int,name:string,address:string,details:string}
+     */
+    public static function to_array($location_id) {
+        return [
+            'id' => (int) $location_id,
+            'name' => self::get_name($location_id),
+            'address' => (string) get_post_meta($location_id, self::ADDRESS_META, true),
+            'details' => (string) get_post_meta($location_id, self::DETAILS_META, true),
+        ];
+    }
+
+    /**
+     * Give the event editor the saved locations. Printed only for users who can edit posts.
+     */
+    public static function localize_editor_data() {
+        $screen = get_current_screen();
+        if (!$screen || $screen->post_type !== 'mayo_event' || !current_user_can('edit_posts')) {
+            return;
         }
-        $dir = !empty($m[2]) ? trim($m[2])[0] : ''; // "N" and "North" are alike
-        return $m[1] . ' ' . ($dir ? $dir . ' ' : '') . $m[3];
+        wp_localize_script('admin-bundle', 'mayoLocations', [
+            'locations' => array_map(function ($location) {
+                return self::to_array($location->ID);
+            }, self::get_locations()),
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('mayo_save_location_ajax'),
+        ]);
     }
 
     /**
@@ -108,25 +154,18 @@ class Locations {
     }
 
     /**
-     * Saved locations that look like the typed venue: same house number + street name, or the same name.
+     * A saved location with exactly this name (case-insensitive), or 0.
      *
-     * @param string $name Typed venue name.
-     * @param string $address Typed venue address.
-     * @return \WP_Post[]
+     * @param string $name Name to look for.
+     * @return int Location ID.
      */
-    public static function find_suggestions($name, $address) {
-        $key = self::address_key($address);
-        $name = strtolower(trim((string) $name));
-        $matches = [];
+    public static function find_by_name($name) {
         foreach (self::get_locations() as $location) {
-            $location_key = self::address_key(get_post_meta($location->ID, self::ADDRESS_META, true));
-            $same_address = $key !== '' && $location_key !== '' && $key === $location_key;
-            $same_name = $name !== '' && strtolower($location->post_title) === $name;
-            if ($same_address || $same_name) {
-                $matches[] = $location;
+            if (strcasecmp(trim(self::get_name($location->ID)), trim((string) $name)) === 0) {
+                return (int) $location->ID;
             }
         }
-        return $matches;
+        return 0;
     }
 
     /**
@@ -196,13 +235,13 @@ class Locations {
      * @param int $location_id Location ID.
      */
     public static function copy_to_event($event_id, $location_id) {
-        update_post_meta($event_id, 'location_name', get_the_title($location_id));
+        update_post_meta($event_id, 'location_name', self::get_name($location_id));
         update_post_meta($event_id, 'location_address', get_post_meta($location_id, self::ADDRESS_META, true));
         update_post_meta($event_id, 'location_details', get_post_meta($location_id, self::DETAILS_META, true));
     }
 
     /**
-     * Push a saved location to its linked events.
+     * Push a saved location to the linked events the current user can edit.
      *
      * @param int $location_id Location ID.
      * @param string $scope 'upcoming' (upcoming and recurring events only), 'all' or 'none'.
@@ -214,6 +253,9 @@ class Locations {
         }
         $updated = 0;
         foreach (self::get_linked_event_ids($location_id) as $event_id) {
+            if (!current_user_can('edit_post', $event_id)) {
+                continue;
+            }
             if ($scope === 'upcoming' && !self::is_event_current($event_id)) {
                 continue;
             }
@@ -238,38 +280,39 @@ class Locations {
     }
 
     /**
-     * Create a saved location from an event's typed venue, or reuse the one with the same address.
+     * Create a saved location from a typed venue, or reuse the one with the same address
+     * (or the same name when there is no address).
      *
-     * @param int $event_id Event ID.
-     * @return array|\WP_Error [location ID, 'new'|'existing'] and the event is linked to it.
+     * @param string $name Venue name.
+     * @param string $address Venue address.
+     * @param string $details Venue details.
+     * @return array|\WP_Error [location ID, 'new'|'existing'].
      */
-    public static function save_event_as_location($event_id) {
-        $name = trim((string) get_post_meta($event_id, 'location_name', true));
-        $address = trim((string) get_post_meta($event_id, 'location_address', true));
-        $details = (string) get_post_meta($event_id, 'location_details', true);
+    public static function find_or_create($name, $address, $details) {
+        $name = trim((string) $name);
+        $address = trim((string) $address);
 
         if ($name === '' && $address === '') {
             return new \WP_Error('mayo_location_empty', __('This event has no venue to save.', 'mayo-events-manager'));
         }
 
-        $location_id = self::find_by_address($address);
-        $result = 'existing';
-        if (!$location_id) {
-            $location_id = wp_insert_post([
-                'post_type' => self::POST_TYPE,
-                'post_status' => 'publish',
-                'post_title' => $name !== '' ? $name : $address,
-            ]);
-            if (is_wp_error($location_id) || !$location_id) {
-                return new \WP_Error('mayo_location_failed', __('Could not create the location.', 'mayo-events-manager'));
-            }
-            update_post_meta($location_id, self::ADDRESS_META, $address);
-            update_post_meta($location_id, self::DETAILS_META, $details);
-            $result = 'new';
+        $location_id = $address !== '' ? self::find_by_address($address) : self::find_by_name($name);
+        if ($location_id) {
+            return [$location_id, 'existing'];
         }
 
-        update_post_meta($event_id, self::LINK_META, (int) $location_id);
-        return [(int) $location_id, $result];
+        $location_id = wp_insert_post([
+            'post_type' => self::POST_TYPE,
+            'post_status' => current_user_can('publish_posts') ? 'publish' : 'pending',
+            'post_title' => wp_slash($name !== '' ? $name : $address),
+        ]);
+        if (is_wp_error($location_id) || !$location_id) {
+            return new \WP_Error('mayo_location_failed', __('Could not create the location.', 'mayo-events-manager'));
+        }
+        update_post_meta($location_id, self::ADDRESS_META, wp_slash($address));
+        update_post_meta($location_id, self::DETAILS_META, wp_slash((string) $details));
+
+        return [(int) $location_id, 'new'];
     }
 
     /* ------------------------------------------------------------------
@@ -309,28 +352,24 @@ class Locations {
             self::POST_TYPE,
             'side'
         );
-        add_meta_box(
-            'mayo_event_location_picker',
-            __('Saved location', 'mayo-events-manager'),
-            [__CLASS__, 'render_location_picker'],
-            'mayo_event',
-            'side'
-        );
     }
 
     /**
      * Fingerprint of a location's content, used to tell whether it was actually edited.
      */
     private static function content_hash($name, $address, $details) {
-        return md5(wp_json_encode([(string) $name, (string) $address, (string) $details]));
+        // Browsers submit textareas with CRLF line endings.
+        return md5(wp_json_encode(str_replace("\r\n", "\n", [(string) $name, (string) $address, (string) $details])));
     }
 
     public static function render_location_fields($post) {
         wp_nonce_field('mayo_save_location', 'mayo_location_nonce');
+        // The meta box $post is escaped for editing, so read the stored name.
+        $name = self::get_name($post->ID);
         $address = get_post_meta($post->ID, self::ADDRESS_META, true);
         $details = get_post_meta($post->ID, self::DETAILS_META, true);
         ?>
-        <input type="hidden" name="mayo_location_hash" value="<?php echo esc_attr(self::content_hash($post->post_title, $address, $details)); ?>">
+        <input type="hidden" name="mayo_location_hash" value="<?php echo esc_attr(self::content_hash($name, $address, $details)); ?>">
         <p>
             <label for="mayo_location_address"><strong><?php echo esc_html__('Address', 'mayo-events-manager'); ?></strong></label><br>
             <textarea id="mayo_location_address" name="mayo_location_address" rows="2" style="width:100%"><?php echo esc_textarea($address); ?></textarea>
@@ -360,7 +399,7 @@ class Locations {
             <label><input type="radio" name="mayo_location_scope" value="none">
                 <?php echo esc_html__('None (change the saved location only)', 'mayo-events-manager'); ?></label>
         </p>
-        <p class="description"><?php echo esc_html__('Location fields edited on an updated event are overwritten.', 'mayo-events-manager'); ?></p>
+        <p class="description"><?php echo esc_html__('Only events you can edit are updated, and location fields edited on an updated event are overwritten.', 'mayo-events-manager'); ?></p>
         <ul style="list-style:disc;margin-left:1.2em">
             <?php foreach ($event_ids as $event_id) : ?>
                 <li>
@@ -370,71 +409,6 @@ class Locations {
             <?php endforeach; ?>
         </ul>
         <?php
-    }
-
-    public static function render_location_picker($post) {
-        wp_nonce_field('mayo_pick_location', 'mayo_location_pick_nonce');
-        $selected = (int) get_post_meta($post->ID, self::LINK_META, true);
-        ?>
-        <p><?php echo esc_html__('Copies the name, address and details into the event fields when you save.', 'mayo-events-manager'); ?></p>
-        <select name="mayo_location_id" style="width:100%">
-            <option value=""><?php echo esc_html__('— None (use the event fields) —', 'mayo-events-manager'); ?></option>
-            <?php foreach (self::get_locations() as $location) : ?>
-                <option value="<?php echo esc_attr($location->ID); ?>"<?php selected($selected, $location->ID); ?>><?php echo esc_html($location->post_title); ?></option>
-            <?php endforeach; ?>
-        </select>
-        <?php
-
-        $name = get_post_meta($post->ID, 'location_name', true);
-        $address = get_post_meta($post->ID, 'location_address', true);
-        if ($selected || ($name === '' && $address === '') || $post->post_status === 'auto-draft') {
-            self::render_saved_notice();
-            return;
-        }
-
-        $suggestions = self::find_suggestions($name, $address);
-        if (!empty($suggestions)) {
-            ?>
-            <div style="margin-top:12px;padding:8px;background:#fff8e5;border-left:4px solid #dba617">
-                <strong><?php echo esc_html__('Possible match:', 'mayo-events-manager'); ?></strong><br>
-                <?php foreach ($suggestions as $location) : ?>
-                    <?php echo esc_html($location->post_title); ?>
-                    <a href="#" class="mayo-use-location" data-id="<?php echo esc_attr($location->ID); ?>"><?php echo esc_html__('Use this', 'mayo-events-manager'); ?></a><br>
-                <?php endforeach; ?>
-            </div>
-            <script>
-            document.querySelectorAll('.mayo-use-location').forEach(function (link) {
-                link.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    var select = document.querySelector('select[name=mayo_location_id]');
-                    select.value = link.dataset.id;
-                    select.dispatchEvent(new Event('change', { bubbles: true }));
-                    link.textContent = <?php echo wp_json_encode(__('Selected. Now update the event.', 'mayo-events-manager')); ?>;
-                });
-            });
-            </script>
-            <?php
-        }
-
-        $url = wp_nonce_url(
-            admin_url('admin-post.php?action=mayo_save_location&event=' . (int) $post->ID),
-            'mayo_save_location_' . $post->ID
-        );
-        ?>
-        <p style="margin-top:12px"><a class="button" href="<?php echo esc_url($url); ?>"><?php echo esc_html__('Save as location', 'mayo-events-manager'); ?></a></p>
-        <p class="description"><?php echo esc_html__('Adds this venue to Locations (or reuses the one with the same address) and links the event to it. Uses the last saved event fields, so update the event first.', 'mayo-events-manager'); ?></p>
-        <?php
-        self::render_saved_notice();
-    }
-
-    private static function render_saved_notice() {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only
-        $saved = isset($_GET['mayo_location_saved']) ? sanitize_key(wp_unslash($_GET['mayo_location_saved'])) : '';
-        if ($saved === 'existing') {
-            echo '<p style="color:#007017"><strong>' . esc_html__('Linked to an existing saved location.', 'mayo-events-manager') . '</strong></p>';
-        } elseif ($saved === 'new') {
-            echo '<p style="color:#007017"><strong>' . esc_html__('Saved to Locations.', 'mayo-events-manager') . '</strong></p>';
-        }
     }
 
     /* ------------------------------------------------------------------
@@ -465,7 +439,7 @@ class Locations {
 
         // Only offer the update to events when the location actually changed.
         $before = sanitize_text_field(wp_unslash($_POST['mayo_location_hash'] ?? ''));
-        if ($before === self::content_hash(get_the_title($post_id), $address, $details)) {
+        if ($before === self::content_hash(self::get_name($post_id), $address, $details)) {
             return;
         }
 
@@ -477,59 +451,30 @@ class Locations {
     }
 
     /**
-     * Store the event's saved-location link. Picking a different location copies it into the event's own fields.
-     */
-    public static function save_event_location($post_id, $post = null) {
-        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
-            return;
-        }
-        if (wp_is_post_revision($post_id)) {
-            return;
-        }
-        if (!isset($_POST['mayo_location_pick_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mayo_location_pick_nonce'])), 'mayo_pick_location')) {
-            return;
-        }
-        if (!current_user_can('edit_post', $post_id)) {
-            return;
-        }
-
-        $location_id = absint(wp_unslash($_POST['mayo_location_id'] ?? 0));
-        if ($location_id && get_post_type($location_id) !== self::POST_TYPE) {
-            $location_id = 0;
-        }
-
-        $previous = (int) get_post_meta($post_id, self::LINK_META, true);
-        if (!$location_id) {
-            delete_post_meta($post_id, self::LINK_META);
-            return;
-        }
-
-        update_post_meta($post_id, self::LINK_META, $location_id);
-        // Copy only when the selection changes, so per-event tweaks aren't overwritten on every save.
-        if ($location_id !== $previous) {
-            self::copy_to_event($post_id, $location_id);
-        }
-    }
-
-    /**
-     * "Save as location" button handler.
+     * "Save as location" AJAX handler. Takes the venue as currently typed in the editor.
      */
     public static function handle_save_as_location() {
-        $event_id = isset($_GET['event']) ? absint($_GET['event']) : 0;
-        check_admin_referer('mayo_save_location_' . $event_id);
+        check_ajax_referer('mayo_save_location_ajax');
 
+        $event_id = isset($_POST['event']) ? absint($_POST['event']) : 0;
         if (!$event_id || get_post_type($event_id) !== 'mayo_event'
             || !current_user_can('edit_post', $event_id) || !current_user_can('edit_posts')
         ) {
-            wp_die(esc_html__('You are not allowed to do that.', 'mayo-events-manager'), '', ['response' => 403]);
+            wp_send_json_error(['message' => __('You are not allowed to do that.', 'mayo-events-manager')], 403);
         }
 
-        $result = self::save_event_as_location($event_id);
+        $result = self::find_or_create(
+            sanitize_text_field(wp_unslash($_POST['name'] ?? '')),
+            sanitize_text_field(wp_unslash($_POST['address'] ?? '')),
+            sanitize_text_field(wp_unslash($_POST['details'] ?? ''))
+        );
         if (is_wp_error($result)) {
-            wp_die(esc_html($result->get_error_message()));
+            wp_send_json_error(['message' => $result->get_error_message()], 400);
         }
 
-        wp_safe_redirect(add_query_arg('mayo_location_saved', $result[1], get_edit_post_link($event_id, 'url')));
-        exit;
+        wp_send_json_success([
+            'location' => self::to_array($result[0]),
+            'existing' => $result[1] === 'existing',
+        ]);
     }
 }
