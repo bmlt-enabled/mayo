@@ -47,6 +47,23 @@ describe('getEventRequest', () => {
         expect(getEventRequest(makeRoot({ eventId: 'abc' }), '/mayo/x/').endpoint).toBe('/event/x');
     });
 
+    it('forwards a ?date= occurrence to the API (#351)', () => {
+        const root = makeRoot({ eventId: '42', preview: '0' });
+
+        expect(getEventRequest(root, '/mayo/weekly/', '?date=2026-03-12').endpoint)
+            .toBe('/event-by-id/42?date=2026-03-12');
+        expect(getEventRequest(makeRoot({}), '/mayo/weekly/', '?foo=1&date=2026-03-12').endpoint)
+            .toBe('/event/weekly?date=2026-03-12');
+    });
+
+    it('ignores a malformed ?date=', () => {
+        const root = makeRoot({ eventId: '42', preview: '0' });
+
+        expect(getEventRequest(root, '/', '?date=next-week').endpoint).toBe('/event-by-id/42');
+        expect(getEventRequest(root, '/', '?date=2026-03-12%26x%3D1').endpoint).toBe('/event-by-id/42');
+        expect(getEventRequest(root, '/', '').endpoint).toBe('/event-by-id/42');
+    });
+
     it('returns null when there is neither an ID nor a slug', () => {
         expect(getEventRequest(makeRoot({}), '/')).toBeNull();
     });

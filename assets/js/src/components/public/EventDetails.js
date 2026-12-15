@@ -14,16 +14,24 @@ import LocationAddress from './LocationAddress';
  * send the REST nonce so WordPress knows the logged-in editor; the server
  * returns unpublished events only to users who can edit them.
  *
+ * A `?date=YYYY-MM-DD` on the page URL picks one occurrence of a recurring
+ * event (list cards and the calendar link to the occurrence they show);
+ * without it the server returns the next upcoming occurrence (#351).
+ *
  * @param {HTMLElement|null} root     The #mayo-details-root element.
  * @param {string}           pathname The current window.location.pathname.
+ * @param {string}           [search] The current window.location.search.
  * @returns {{endpoint: string, options: Object}|null}
  */
-export const getEventRequest = (root, pathname) => {
+export const getEventRequest = (root, pathname, search = '') => {
+    const date = new URLSearchParams(search || '').get('date');
+    const query = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `?date=${date}` : '';
+
     const eventId = parseInt(root?.dataset?.eventId, 10);
     if (eventId > 0) {
         const isPreview = root.dataset.preview === '1';
         return {
-            endpoint: `/event-by-id/${eventId}`,
+            endpoint: `/event-by-id/${eventId}${query}`,
             options: isPreview ? { authenticated: true } : {},
         };
     }
@@ -34,7 +42,7 @@ export const getEventRequest = (root, pathname) => {
     if (!eventSlug) {
         return null;
     }
-    return { endpoint: `/event/${encodeURIComponent(eventSlug)}`, options: {} };
+    return { endpoint: `/event/${encodeURIComponent(eventSlug)}${query}`, options: {} };
 };
 
 const EventDetails = () => {
@@ -49,7 +57,8 @@ const EventDetails = () => {
             try {
                 const request = getEventRequest(
                     document.getElementById('mayo-details-root'),
-                    window.location.pathname
+                    window.location.pathname,
+                    window.location.search
                 );
                 if (!request) {
                     throw new Error(__('Event not found', 'mayo-events-manager'));
