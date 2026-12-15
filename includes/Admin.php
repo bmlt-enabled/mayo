@@ -681,6 +681,7 @@ class Admin {
                     'location_name',
                     'location_address',
                     'location_details',
+                    Locations::LINK_META,
                     'recurring_pattern',
                     'contact_name',
                     'email',

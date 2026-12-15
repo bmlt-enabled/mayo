@@ -21,8 +21,17 @@ class LocationsTest extends TestCase {
         Functions\when('get_post_type')->alias(function ($id) {
             return $this->posts[$id]['type'] ?? false;
         });
+        // Like core, get_the_title() texturizes; the stored title does not.
         Functions\when('get_the_title')->alias(function ($id) {
+            return str_replace("'", '&#8217;', $this->posts[$id]['title'] ?? '');
+        });
+        Functions\when('get_post_field')->alias(function ($field, $id) {
             return $this->posts[$id]['title'] ?? '';
+        });
+        Functions\when('current_user_can')->justReturn(true);
+        Functions\when('wp_slash')->returnArg();
+        Functions\when('wp_json_encode')->alias(function ($value) {
+            return json_encode($value);
         });
         Functions\when('delete_post_meta')->alias(function ($id, $key) {
             unset($this->postMeta[$id][$key]);
@@ -72,7 +81,7 @@ class LocationsTest extends TestCase {
 
         Locations::init();
 
-        foreach (['init', 'add_meta_boxes', 'save_post_mayo_location', 'save_post_mayo_event', 'before_delete_post', 'admin_post_mayo_save_location'] as $hook) {
+        foreach (['init', 'add_meta_boxes', 'save_post_mayo_location', 'enqueue_block_editor_assets', 'before_delete_post', 'wp_ajax_mayo_save_location'] as $hook) {
             $this->assertContains($hook, $actions);
         }
     }
@@ -91,27 +100,6 @@ class LocationsTest extends TestCase {
         }
         $this->assertTrue($args['exclude_from_search']);
         $this->assertSame('mayo-events', $args['show_in_menu']);
-    }
-
-    public function testAddressKeyNormalizesHouseNumberAndStreet(): void {
-        $this->assertSame('245 maple', Locations::address_key('245 Maple Street #5, Manchester NH'));
-        $this->assertSame('12 n main', Locations::address_key('12 North Main St'));
-        $this->assertSame('12 n main', Locations::address_key('12 N. Main St.'));
-        $this->assertSame('', Locations::address_key('Community Center'));
-        $this->assertSame('', Locations::address_key(''));
-    }
-
-    public function testFindSuggestionsMatchesAddressKeyOrName(): void {
-        $this->addLocation(10, 'Grace Church', '245 Maple Street, Manchester NH');
-        $this->addLocation(11, 'Town Hall', '1 Elm Street');
-
-        $byAddress = Locations::find_suggestions('Some Hall', '245 Maple St Rm 5');
-        $this->assertSame([10], array_map(fn($l) => $l->ID, $byAddress));
-
-        $byName = Locations::find_suggestions('town hall', 'unknown');
-        $this->assertSame([11], array_map(fn($l) => $l->ID, $byName));
-
-        $this->assertSame([], Locations::find_suggestions('Nowhere', '99 Oak Ave'));
     }
 
     public function testFindByAddressIsCaseInsensitiveAndExact(): void {
@@ -200,116 +188,90 @@ class LocationsTest extends TestCase {
         $this->assertSame(10, $this->postMeta[21]['_mayo_location_id']);
     }
 
-    public function testSaveEventAsLocationCreatesAndLinks(): void {
-        $this->addEvent(20, [
-            'location_name' => 'Grace Church',
-            'location_address' => '245 Maple Street',
-            'location_details' => 'Side door',
-        ]);
+    public function testFindOrCreateCreatesALocation(): void {
         Functions\when('wp_insert_post')->alias(function ($args) {
             $this->assertSame('mayo_location', $args['post_type']);
+            $this->assertSame('publish', $args['post_status']);
             $this->posts[50] = ['type' => 'mayo_location', 'title' => $args['post_title'], 'status' => 'publish'];
             return 50;
         });
 
-        $result = Locations::save_event_as_location(20);
+        $result = Locations::find_or_create('Grace Church', '245 Maple Street', 'Side door');
 
         $this->assertSame([50, 'new'], $result);
         $this->assertSame('245 Maple Street', $this->postMeta[50]['_mayo_location_address']);
         $this->assertSame('Side door', $this->postMeta[50]['_mayo_location_details']);
-        $this->assertSame(50, $this->postMeta[20]['_mayo_location_id']);
     }
 
-    public function testSaveEventAsLocationReusesExactAddressMatch(): void {
+    public function testFindOrCreateReusesAnAddressOrAnAddresslessName(): void {
         $this->addLocation(10, 'Grace Church', '245 maple street');
-        $this->addEvent(20, ['location_name' => 'Other name', 'location_address' => '245 Maple Street']);
+        $this->addLocation(11, "St. Mary's Hall", '');
         Functions\expect('wp_insert_post')->never();
 
-        $result = Locations::save_event_as_location(20);
-
-        $this->assertSame([10, 'existing'], $result);
-        $this->assertSame(10, $this->postMeta[20]['_mayo_location_id']);
+        $this->assertSame([10, 'existing'], Locations::find_or_create('Other name', '245 Maple Street', ''));
+        $this->assertSame([11, 'existing'], Locations::find_or_create("st. mary's hall", '', ''));
     }
 
-    public function testSaveEventAsLocationRejectsEmptyVenue(): void {
+    public function testFindOrCreateRejectsEmptyVenue(): void {
+        $this->assertInstanceOf(\WP_Error::class, Locations::find_or_create(' ', '', 'details only'));
+    }
+
+    public function testNamesAreCopiedAsTypedNotAsEntities(): void {
+        $this->addLocation(10, "St. Mary's Church -- Hall", '1 Main St');
+        $this->addLocation(11, 'A &amp; B Center', '2 Main St');
         $this->addEvent(20, []);
 
-        $this->assertInstanceOf(\WP_Error::class, Locations::save_event_as_location(20));
+        Locations::copy_to_event(20, 10);
+
+        $this->assertSame("St. Mary's Church -- Hall", $this->postMeta[20]['location_name']);
+        $this->assertSame('A & B Center', Locations::to_array(11)['name']);
     }
 
-    private function postPicker(int $locationId): void {
-        $_POST = ['mayo_location_pick_nonce' => 'n', 'mayo_location_id' => (string) $locationId];
-        Functions\when('wp_verify_nonce')->justReturn(1);
-        Functions\when('wp_is_post_revision')->justReturn(false);
+    public function testSyncSkipsEventsTheUserCannotEdit(): void {
+        $this->seedLinkedEvents();
+        Functions\when('current_user_can')->alias(function ($cap, $id = 0) {
+            return $id !== 20;
+        });
+
+        $this->assertSame(1, Locations::sync_to_events(10, 'all'));
+        $this->assertSame('Old', $this->postMeta[20]['location_name']);
+        $this->assertSame('Grace Church', $this->postMeta[21]['location_name']);
+    }
+
+    public function testLinkIsHiddenFromUsersWhoCannotEditPosts(): void {
+        $this->assertSame(10, Locations::prepare_link_meta('10'));
+
+        Functions\when('current_user_can')->justReturn(false);
+
+        $this->assertSame(0, Locations::prepare_link_meta('10'));
+    }
+
+    public function testEditorDataIsOnlyPrintedForEditorsOnEventScreens(): void {
+        $printed = [];
+        Functions\when('wp_localize_script')->alias(function ($handle, $name, $data) use (&$printed) {
+            $printed[] = $data;
+        });
+        Functions\when('admin_url')->returnArg();
+        Functions\when('wp_create_nonce')->justReturn('n');
+        Functions\when('get_current_screen')->justReturn((object) ['post_type' => 'mayo_event']);
+        $this->addLocation(10, 'Grace Church', '245 Maple Street');
+
+        Functions\when('current_user_can')->justReturn(false);
+        Locations::localize_editor_data();
+        $this->assertSame([], $printed);
+
         Functions\when('current_user_can')->justReturn(true);
+        Locations::localize_editor_data();
+        $this->assertSame('Grace Church', $printed[0]['locations'][0]['name']);
+
+        Functions\when('get_current_screen')->justReturn((object) ['post_type' => 'post']);
+        Locations::localize_editor_data();
+        $this->assertCount(1, $printed);
     }
 
     protected function tearDown(): void {
         $_POST = [];
         parent::tearDown();
-    }
-
-    public function testPickingALocationLinksAndCopies(): void {
-        $this->addLocation(10, 'Grace Church', '245 Maple Street', 'Side door');
-        $this->addEvent(20, []);
-        $this->postPicker(10);
-
-        Locations::save_event_location(20);
-
-        $this->assertSame(10, $this->postMeta[20]['_mayo_location_id']);
-        $this->assertSame('Grace Church', $this->postMeta[20]['location_name']);
-    }
-
-    public function testResavingSameLocationKeepsPerEventTweaks(): void {
-        $this->addLocation(10, 'Grace Church', '245 Maple Street');
-        $this->addEvent(20, ['_mayo_location_id' => 10, 'location_details' => 'Tweaked for this event']);
-        $this->postPicker(10);
-
-        Locations::save_event_location(20);
-
-        $this->assertSame('Tweaked for this event', $this->postMeta[20]['location_details']);
-    }
-
-    public function testClearingThePickerDropsTheLinkButKeepsText(): void {
-        $this->addEvent(20, ['_mayo_location_id' => 10, 'location_name' => 'Grace Church']);
-        $this->postPicker(0);
-
-        Locations::save_event_location(20);
-
-        $this->assertArrayNotHasKey('_mayo_location_id', $this->postMeta[20]);
-        $this->assertSame('Grace Church', $this->postMeta[20]['location_name']);
-    }
-
-    public function testPickerIgnoresInvalidLocationId(): void {
-        $this->addEvent(20, []);
-        $this->addEvent(21, []);
-        $this->postPicker(21); // an event, not a location
-
-        Locations::save_event_location(20);
-
-        $this->assertArrayNotHasKey('_mayo_location_id', $this->postMeta[20]);
-    }
-
-    public function testPickerRequiresValidNonce(): void {
-        $this->addLocation(10, 'Grace Church', '245 Maple Street');
-        $this->addEvent(20, []);
-        $this->postPicker(10);
-        Functions\when('wp_verify_nonce')->justReturn(false);
-
-        Locations::save_event_location(20);
-
-        $this->assertArrayNotHasKey('_mayo_location_id', $this->postMeta[20]);
-    }
-
-    public function testPickerRequiresEditCapability(): void {
-        $this->addLocation(10, 'Grace Church', '245 Maple Street');
-        $this->addEvent(20, []);
-        $this->postPicker(10);
-        Functions\when('current_user_can')->justReturn(false);
-
-        Locations::save_event_location(20);
-
-        $this->assertArrayNotHasKey('_mayo_location_id', $this->postMeta[20]);
     }
 
     private function postLocationEdit(string $scope, string $address, string $before): void {
@@ -322,8 +284,6 @@ class LocationsTest extends TestCase {
         ];
         Functions\when('wp_verify_nonce')->justReturn(1);
         Functions\when('wp_is_post_revision')->justReturn(false);
-        Functions\when('current_user_can')->justReturn(true);
-        Functions\when('wp_json_encode')->alias(fn($v) => json_encode($v));
         Functions\when('sanitize_key')->alias(fn($k) => strtolower(preg_replace('/[^a-z0-9_\-]/i', '', $k)));
     }
 
@@ -350,6 +310,16 @@ class LocationsTest extends TestCase {
         $this->seedLinkedEvents();
         $hash = md5(json_encode(['Grace Church', '1 New Street', '']));
         $this->postLocationEdit('all', '1 New Street', $hash);
+
+        Locations::save_location(10);
+
+        $this->assertSame('Old', $this->postMeta[21]['location_name']);
+    }
+
+    public function testUnchangedLocationWithApostropheAndLineBreaksDoesNotSync(): void {
+        $this->seedLinkedEvents();
+        $this->posts[10]['title'] = "St. Mary's";
+        $this->postLocationEdit('all', "1 New Street\r\nSuite 2", md5(json_encode(["St. Mary's", "1 New Street\nSuite 2", ''])));
 
         Locations::save_location(10);
 
