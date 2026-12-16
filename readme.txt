@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.13 =
+* Fixed event pages, the event archive and announcement pages losing the theme's header, footer and styling on block themes such as Twenty Twenty-Five, which showed a bare default WordPress header instead. These pages now use the theme's own header and footer (including changes made in the Site Editor) on block themes, and keep using the theme's header.php and footer.php on classic themes. Developers can choose the layout with the `mayo_use_block_theme_layout` filter. [#371]
+
 = 1.9.12 =
 * Fixed bots being able to create pending events and announcements (and trigger admin notification emails) by posting straight to the submit endpoints without loading the form. The public Submit Event and Submit Announcement forms now carry a hidden honeypot field and a signed, single-use form token that must be a few seconds old, and each IP address is limited to 10 submissions per hour. The checks work on cached pages and for logged-out visitors, and logged-in users who can edit posts skip them. Developers can tune or extend the checks with the `mayo_submission_rate_limit`, `mayo_submission_rate_window`, `mayo_submission_min_fill_seconds`, `mayo_submission_token_ttl`, `mayo_submission_client_ip`, `mayo_validate_submission` and `mayo_submission_guard_enabled` filters. [#364]
 * Fixed recurring event pages showing the series start date (which may be in the past). Opening an event from a list card, widget, archive or the calendar now shows the occurrence you clicked, and a direct link shows the next upcoming occurrence, skipping skipped dates, keeping multi-day spans and stopping at the recurrence end date. Thanks to @brisennett for the original fix. [#351]
