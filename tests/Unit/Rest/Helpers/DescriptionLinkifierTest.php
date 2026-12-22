@@ -99,6 +99,21 @@ class DescriptionLinkifierTest extends TestCase {
             'link with surrounding text' => ["<a\nhref='https://a.org'>Go to https://a.org today</a>"],
             'shortcode attribute' => ['[box text="see https://a.org now"]'],
             'link inside shortcode' => ['[box]<a href="https://a.org">https://a.org</a>[/box]'],
+            'shortcode and URL in one attribute' => [
+                '<img src="x" alt="[box] https://a.org/onerror=alert(1)//x">',
+            ],
+            'escaped shortcode and URL in one attribute' => [
+                '<p title="[[box]] https://a.org/onmouseover=alert(1)//x">x</p>',
+            ],
+            'angle brackets and URL in attributes' => [
+                '<img alt="a < b https://a.org/onerror=alert(1)//" title=\'a > b https://a.org\'>',
+            ],
+            'stray quote in tag' => ['<p a" title="x > https://a.org/onclick=alert(1)//">x</p>'],
+            'unterminated attribute' => ['<p title="x > https://a.org/'],
+            'comment' => ['<!-- <p> https://a.org -->'],
+            'raw text element' => ['<textarea><p title="</textarea><p title="> https://a.org">x</p>'],
+            'code' => ['<pre><b>x</b> https://a.org</pre>'],
+            'content between shortcode tags' => ['[box]<p>https://a.org</p>[/box]'],
             'empty' => [''],
         ];
     }
@@ -107,6 +122,43 @@ class DescriptionLinkifierTest extends TestCase {
         $this->assertSame(
             '<a href="https://a.org">site</a> or <a href="https://b.org">https://b.org</a>',
             DescriptionLinkifier::linkify('<a href="https://a.org">site</a> or https://b.org')
+        );
+    }
+
+    /**
+     * @dataProvider boundaryProvider
+     */
+    public function testLinkEndsAtBoundaryCharacter(string $boundary): void {
+        $link = '<a href="https://zoom.us/j/1">https://zoom.us/j/1</a>';
+
+        $this->assertSame(
+            "<p>$link$boundary</p>",
+            DescriptionLinkifier::linkify("<p>https://zoom.us/j/1$boundary</p>")
+        );
+        $this->assertSame(
+            "$link$boundary now",
+            DescriptionLinkifier::linkify("https://zoom.us/j/1$boundary now")
+        );
+    }
+
+    public static function boundaryProvider(): array {
+        return [
+            'nbsp entity' => ['&nbsp;'],
+            'nbsp then text' => ['&nbsp;now'],
+            'numeric nbsp' => ['&#160;'],
+            'hex nbsp' => ['&#xA0;'],
+            'raw nbsp' => ["\u{00A0}now"],
+            'closing double quote' => ["\u{201D}"],
+            'closing single quote' => ["\u{2019}"],
+            'ellipsis' => ["\u{2026}"],
+            'encoded greater-than' => ['&gt;'],
+        ];
+    }
+
+    public function testKeepsEncodedAmpersandInUrl(): void {
+        $this->assertSame(
+            '<a href="https://a.org/?a=1&amp;b=2">https://a.org/?a=1&amp;b=2</a>',
+            str_replace('&#038;', '&amp;', DescriptionLinkifier::linkify('https://a.org/?a=1&amp;b=2'))
         );
     }
 
