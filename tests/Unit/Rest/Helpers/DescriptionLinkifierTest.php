@@ -11,13 +11,40 @@ class DescriptionLinkifierTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
 
-        // Stand-in for core: links every bare URL outside a tag, with no
-        // awareness of surrounding links, so the tests exercise our protection.
+        // Core's make_clickable() (WordPress 7.2) reduced to its URL handling:
+        // same tag splitting, URL pattern and parenthesis balancing. It leaves
+        // out core's nested-link cleanup so the tests exercise our protection.
         Functions\when('make_clickable')->alias(function ($text) {
+            $pattern = '~
+                ([\\s(<.,;:!?])
+                (
+                    [\\w]{1,20}+://
+                    (?=\S{1,2000}\s)
+                    [\\w\\x80-\\xff#%\\~/@\\[\\]*(+=&$-]*+
+                    (?:
+                        [\'.,;:!?)]
+                        [\\w\\x80-\\xff#%\\~/@\\[\\]*(+=&$-]++
+                    )*
+                )
+                (\)?)
+            ~xS';
+            $link = function ($matches) {
+                [, $before, $url, $after] = $matches;
+                if ($after === ')' && strpos($url, '(')) {
+                    $url .= $after;
+                    $after = '';
+                }
+                while (substr_count($url, '(') < substr_count($url, ')')) {
+                    $after = strrchr($url, ')') . $after;
+                    $url = substr($url, 0, strrpos($url, ')'));
+                }
+                return $before . '<a href="' . $url . '">' . $url . '</a>' . $after;
+            };
+
             $parts = preg_split('/(<[^<>]+>)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
             foreach ($parts as $i => $part) {
                 if ($i % 2 === 0) {
-                    $parts[$i] = preg_replace('~https?://[^\s"\]]+~', '<a href="$0">$0</a>', $part);
+                    $parts[$i] = substr(preg_replace_callback($pattern, $link, " $part "), 1, -1);
                 }
             }
             return implode('', $parts);
@@ -30,6 +57,32 @@ class DescriptionLinkifierTest extends TestCase {
             'Join <a href="https://zoom.us/j/1">https://zoom.us/j/1</a> now',
             DescriptionLinkifier::linkify('Join https://zoom.us/j/1 now')
         );
+    }
+
+    /**
+     * @dataProvider punctuationProvider
+     */
+    public function testKeepsTrailingPunctuationOutOfLink(string $text, string $expected): void {
+        $this->assertSame($expected, DescriptionLinkifier::linkify($text));
+    }
+
+    public static function punctuationProvider(): array {
+        $link = '<a href="https://a.org/x">https://a.org/x</a>';
+
+        return [
+            'period' => ['Go to https://a.org/x.', "Go to $link."],
+            'comma' => ['https://a.org/x, then', "$link, then"],
+            'closing parenthesis' => ['(see https://a.org/x)', "(see $link)"],
+            'parenthesis and period' => ['(see https://a.org/x).', "(see $link)."],
+            'balanced parentheses stay' => [
+                'https://a.org/x_(y).',
+                '<a href="https://a.org/x_(y)">https://a.org/x_(y)</a>.',
+            ],
+            'before an existing link' => [
+                'https://a.org/x, <a href="https://b.org">https://b.org</a>.',
+                "$link, <a href=\"https://b.org\">https://b.org</a>.",
+            ],
+        ];
     }
 
     /**
