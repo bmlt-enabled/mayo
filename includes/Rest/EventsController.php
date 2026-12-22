@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 use DateTime;
 use DateInterval;
 use BmltEnabled\Mayo\Announcement;
+use BmltEnabled\Mayo\Rest\Helpers\DescriptionLinkifier;
 use BmltEnabled\Mayo\Rest\Helpers\TaxonomyQuery;
 use BmltEnabled\Mayo\Rest\Helpers\FileUpload;
 use BmltEnabled\Mayo\Rest\Helpers\EmailNotification;
@@ -970,7 +971,7 @@ class EventsController {
                 'rendered' => html_entity_decode(get_the_title($post), ENT_QUOTES, 'UTF-8')
             ],
             'content' => [
-                'rendered' => apply_filters('the_content', $post->post_content)
+                'rendered' => DescriptionLinkifier::render($post->post_content)
             ],
             'link' => get_permalink($post),
             'meta' => [

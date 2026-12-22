@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.14 =
+* Improved event descriptions so plain-text web addresses (such as Zoom links or convention websites) and email addresses are automatically clickable in event lists, the calendar, the archive, single event pages and the RSS feed, including events sent through the submission form. Approvers no longer need to add the links by hand. Existing links, embeds and shortcodes are left as they are. [#374]
+
 = 1.9.13 =
 * Fixed event pages, the event archive and announcement pages losing the theme's header, footer and styling on block themes such as Twenty Twenty-Five, which showed a bare default WordPress header instead. These pages now use the theme's own header and footer (including changes made in the Site Editor) on block themes, and keep using the theme's header.php and footer.php on classic themes. Developers can choose the layout with the `mayo_use_block_theme_layout` filter. [#371]
 
