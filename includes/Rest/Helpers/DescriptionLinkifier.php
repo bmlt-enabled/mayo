@@ -43,14 +43,17 @@ class DescriptionLinkifier {
 
     /**
      * Characters that end a URL but that make_clickable() would include in it:
-     * non-breaking spaces, typographic quotes, ellipses and encoded < > ".
+     * non-breaking spaces, typographic quotes, ellipses, em dashes, encoded
+     * < > ", and a "]" with no matching "[" (so "?ids[]=1" stays whole). A
+     * straight quote is listed so that a URL right after one is linked too.
      */
-    private const URL_BOUNDARY = '~(
-        &(?:nbsp|lt|gt|quot|hellip|ldquo|rdquo|lsquo|laquo|raquo);
-        |&\#0*(?:34|60|62|160|171|187|8216|8220|8221|8230);
-        |&\#x0*(?:22|3c|3e|a0|ab|bb|2018|201c|201d|2026);
+    private const URL_BOUNDARY = '~\[[^\[\]\s/]*+\](*SKIP)(*FAIL)|(
+        ["\]]|
+        &(?:nbsp|lt|gt|quot|hellip|mdash|ldquo|rdquo|lsquo|laquo|raquo);
+        |&\#0*(?:34|60|62|160|171|187|8212|8216|8220|8221|8230);
+        |&\#x0*(?:22|3c|3e|a0|ab|bb|2014|2018|201c|201d|2026);
         |\xC2[\xA0\xAB\xBB]
-        |\xE2\x80[\x98\x9C\x9D\xA6\xAF]
+        |\xE2\x80[\x94\x98\x9C\x9D\xA6\xAF]
         |(?:&rsquo;|&\#0*8217;|&\#x0*2019;|\xE2\x80\x99)(?!\w)
     )~xi';
 

@@ -152,7 +152,24 @@ class DescriptionLinkifierTest extends TestCase {
             'closing single quote' => ["\u{2019}"],
             'ellipsis' => ["\u{2026}"],
             'encoded greater-than' => ['&gt;'],
+            'em dash then text' => ["\u{2014}then"],
+            'em dash entity' => ['&mdash;then'],
+            'unmatched closing bracket' => [']'],
+            'closing bracket and period' => ['].'],
         ];
+    }
+
+    public function testLinksUrlInStraightQuotes(): void {
+        $this->assertSame(
+            'Visit "<a href="https://a.org/x">https://a.org/x</a>".',
+            DescriptionLinkifier::linkify('Visit "https://a.org/x".')
+        );
+    }
+
+    public function testKeepsMatchedBracketsInUrl(): void {
+        $url = 'https://a.org/?ids[]=1&f[0]';
+
+        $this->assertSame("<a href=\"$url\">$url</a>", DescriptionLinkifier::linkify($url));
     }
 
     public function testKeepsEncodedAmpersandInUrl(): void {
