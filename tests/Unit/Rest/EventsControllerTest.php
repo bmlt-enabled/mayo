@@ -464,6 +464,45 @@ class EventsControllerTest extends TestCase {
     }
 
     /**
+     * Test format_event links plain-text URLs in the description. [#374]
+     */
+    public function testFormatEventLinkifiesDescription(): void {
+        $post = $this->createMockPost([
+            'ID' => 374,
+            'post_title' => 'Online Event',
+            'post_content' => 'Join https://zoom.us/j/1 now',
+        ]);
+        $this->mockGetPost($post);
+        $this->mockGetTheTitle('Online Event');
+        $this->mockHasPostThumbnail(false);
+        Functions\when('wp_get_post_terms')->justReturn([]);
+
+        // Minimal working filter registry, so the_content runs what was hooked.
+        $filters = [];
+        Functions\when('add_filter')->alias(function ($tag, $callback) use (&$filters) {
+            $filters[$tag][] = $callback;
+            return true;
+        });
+        Functions\when('apply_filters')->alias(function ($tag, $value) use (&$filters) {
+            foreach ($filters[$tag] ?? [] as $callback) {
+                $value = $callback($value);
+            }
+            return $value;
+        });
+        Functions\when('get_shortcode_regex')->justReturn('\[(box)\]');
+        Functions\when('make_clickable')->alias(function ($text) {
+            return preg_replace('~https://\S+~', '<a href="$0">$0</a>', $text);
+        });
+
+        $event = EventsController::format_event($post);
+
+        $this->assertSame(
+            'Join <a href="https://zoom.us/j/1">https://zoom.us/j/1</a> now',
+            $event['content']['rendered']
+        );
+    }
+
+    /**
      * Test search_events returns matching events
      */
     public function testSearchEventsReturnsMatches(): void {
