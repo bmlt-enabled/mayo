@@ -4,6 +4,7 @@
 .phpcs.xml export-ignore
 .vscode export-ignore
 webpack.config.js export-ignore
+babel.config.js export-ignore
 package-lock.json export-ignore
 composer.lock export-ignore
 docker-compose.yml export-ignore

@@ -37,6 +37,11 @@ jobs:
       - name: Check out code 🛒
         uses: actions/checkout@v6
 
+      - name: Setup Node 🟢
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
       - name: Install gettext (for msgfmt) 🌐
         # Best-effort: if the apt mirror is unreachable, `make mo` falls back to
         # scripts/compile-mo.php, which produces the same .mo files (#337).

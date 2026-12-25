@@ -4,22 +4,33 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "wp-scripts test-unit-js assets/js/src --globalSetup=./assets/js/test-global-setup.js",
+    "test": "jest --env=jsdom --globalSetup=./assets/js/test-global-setup.js",
     "build": "webpack --mode production",
     "dev": "webpack --mode development --watch"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "dependencies": {
-    "@babel/preset-react": "^7.26.3",
-    "@wordpress/data": "^10.0.0",
-    "@wordpress/editor": "^14.18.0",
-    "@wordpress/i18n": "^6.0.0",
-    "@wordpress/plugins": "^7.18.0",
-    "@wordpress/scripts": "^31.0.0",
-    "bmlt-root-server-client": "^1.2.5",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
+  "devDependencies": {
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@wordpress/element": "^6.46.0",
+    "@wordpress/i18n": "^6.30.0",
+    "babel-loader": "^10.1.1",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "webpack": "^5.114.3",
+    "webpack-cli": "^7.3.4"
+  },
+  "overrides": {
+    "glob": "^15.0.12",
+    "minimatch": "^11.0.23",
+    "parse5": "^8.1.1"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
   }
 }

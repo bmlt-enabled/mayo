@@ -16,7 +16,7 @@ help:  ## Print the help documentation
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
 $(ZIP_FILE): $(VENDOR_AUTOLOAD)
-	npm install
+	npm ci
 	npm run build
 	$(MAKE) i18n
 	git archive --format=zip --output=${ZIP_FILENAME} $(COMMIT)
