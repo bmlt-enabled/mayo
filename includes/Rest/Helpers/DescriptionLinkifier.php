@@ -47,7 +47,7 @@ class DescriptionLinkifier {
      * < > ", and a "]" with no matching "[" (so "?ids[]=1" stays whole). A
      * straight quote is listed so that a URL right after one is linked too.
      */
-    private const URL_BOUNDARY = '~\[[^\[\]\s/]*+\](*SKIP)(*FAIL)|(
+    private const URL_BOUNDARY = '~(?:\[|&\#0*+91;)[^\[\]\s/]*+\](*SKIP)(*FAIL)|(
         ["\]]|
         &(?:nbsp|lt|gt|quot|hellip|mdash|ldquo|rdquo|lsquo|laquo|raquo);
         |&\#0*(?:34|60|62|160|171|187|8212|8216|8220|8221|8230);
@@ -58,21 +58,21 @@ class DescriptionLinkifier {
     )~xi';
 
     /**
-     * Run content through the_content, linking plain-text URLs on the way.
+     * Run a post's content through the_content, linking plain-text URLs on the way.
      *
      * Priority 9 is deliberate: it is after oEmbed (8) and do_blocks (9, added
      * earlier by core), so embeds still see their bare URL, and before
      * wptexturize (10), which would otherwise rewrite characters such as "--"
      * inside the URL.
      *
-     * @param string $content Raw post content
+     * @param \WP_Post $post
      * @return string Rendered HTML
      */
-    public static function render($content) {
+    public static function render($post) {
         add_filter('the_content', [self::class, 'linkify'], 9);
 
         try {
-            return apply_filters('the_content', $content);
+            return PublicDescription::render($post);
         } finally {
             remove_filter('the_content', [self::class, 'linkify'], 9);
         }

@@ -121,8 +121,9 @@ const AnnouncementBanner = ({ announcements, currentIndex, onPrev, onNext, onClo
                         <a
                             href={currentAnnouncement.link}
                             className="mayo-announcement-title"
-                            dangerouslySetInnerHTML={{ __html: currentAnnouncement.title }}
-                        />
+                        >
+                            {currentAnnouncement.title}
+                        </a>
                         {currentAnnouncement.linked_events && currentAnnouncement.linked_events.length > 0 && (
                             <span className="mayo-announcement-linked-events" style={{ marginLeft: '8px', fontSize: '12px', opacity: 0.9 }}>
                                 {currentAnnouncement.linked_events.map((event, index) => {

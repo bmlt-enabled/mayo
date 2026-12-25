@@ -143,7 +143,8 @@ class SubmissionGuard {
      */
     public static function verify_token($token) {
         $parts = explode('.', (string) $token);
-        if (count($parts) !== 3 || !ctype_digit($parts[0]) || $parts[1] === '' || $parts[2] === '') {
+        // "0123" would pass the signature check but not match the used token "123".
+        if (count($parts) !== 3 || (string) (int) $parts[0] !== $parts[0] || $parts[1] === '' || $parts[2] === '') {
             return self::error('mayo_form_token_missing', __('Your form session is missing or invalid. Please reload the page and try again.', 'mayo-events-manager'), 400);
         }
 

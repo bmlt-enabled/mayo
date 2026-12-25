@@ -95,8 +95,9 @@ const AnnouncementModal = ({ announcements, timeFormat, onClose, backgroundColor
                                 <a
                                     href={announcement.link}
                                     className="mayo-announcement-list-title"
-                                    dangerouslySetInnerHTML={{ __html: announcement.title }}
-                                />
+                                >
+                                    {announcement.title}
+                                </a>
                                 {announcement.excerpt && (
                                     <div
                                         className="mayo-announcement-list-excerpt"

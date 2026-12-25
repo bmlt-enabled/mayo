@@ -146,6 +146,10 @@ class SubmissionGuardTest extends TestCase {
             SubmissionGuard::check($this->submitRequest([SubmissionGuard::TOKEN_FIELD => $token]), 'event'),
             'mayo_form_token_used'
         );
+        $this->assertRejected(
+            SubmissionGuard::check($this->submitRequest([SubmissionGuard::TOKEN_FIELD => '0' . $token]), 'event'),
+            'mayo_form_token_missing'
+        );
     }
 
     public function testRateLimitRejectsSubmissionsOverTheLimitPerIp(): void {

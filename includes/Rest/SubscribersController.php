@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 use BmltEnabled\Mayo\Subscriber;
 use BmltEnabled\Mayo\Rest\Helpers\PreferencesSanitizer;
 use BmltEnabled\Mayo\Rest\Helpers\ServiceBodyLookup;
+use BmltEnabled\Mayo\Rest\Helpers\SubmissionGuard;
 
 /**
  * REST API controller for subscriber management
@@ -21,7 +22,9 @@ class SubscribersController {
         register_rest_route('event-manager/v1', '/subscribe', [
             'methods' => 'POST',
             'callback' => [__CLASS__, 'subscribe'],
-            'permission_callback' => '__return_true',
+            'permission_callback' => function ($request) {
+                return SubmissionGuard::check($request, 'subscribe');
+            },
         ]);
 
         // Get subscription options (categories, tags, service bodies enabled by admin)
@@ -91,7 +94,7 @@ class SubscribersController {
     public static function subscribe($request) {
         $params = $request->get_params();
 
-        $email = isset($params['email']) ? sanitize_email($params['email']) : '';
+        $email = isset($params['email']) && is_string($params['email']) ? sanitize_email($params['email']) : '';
 
         if (empty($email)) {
             return new \WP_REST_Response([

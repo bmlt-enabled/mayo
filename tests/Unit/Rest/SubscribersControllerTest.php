@@ -828,6 +828,7 @@ class SubscribersControllerTest extends TestCase {
         $wpdb->shouldReceive('prepare')->andReturn('SQL');
         $wpdb->shouldReceive('get_row')->andReturn(null);
         $wpdb->shouldReceive('insert')->andReturn(1);
+        $wpdb->shouldReceive('query')->andReturn(1);
 
         Functions\when('get_bloginfo')->alias(function($show) {
             if ($show === 'name') return 'Test Site';
@@ -851,5 +852,20 @@ class SubscribersControllerTest extends TestCase {
         $this->assertEquals(200, $response->get_status());
         $data = $response->get_data();
         $this->assertTrue($data['success']);
+    }
+
+    public function testSubscribeRequiresAFormToken(): void {
+        $routes = [];
+        Functions\when('register_rest_route')->alias(function ($namespace, $route, $args) use (&$routes) {
+            $routes[$route] = $routes[$route] ?? $args;
+        });
+        Functions\when('wp_salt')->justReturn('salt');
+        SubscribersController::register_routes();
+
+        $request = $this->createRestRequest('POST', '/event-manager/v1/subscribe', ['email' => 'a@example.org']);
+        $result = $routes['/subscribe']['permission_callback']($request);
+
+        $this->assertInstanceOf(\WP_Error::class, $result);
+        $this->assertSame('mayo_form_token_missing', $result->get_error_code());
     }
 }

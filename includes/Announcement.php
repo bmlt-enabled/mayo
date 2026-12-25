@@ -4,6 +4,9 @@ namespace BmltEnabled\Mayo;
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+use BmltEnabled\Mayo\Rest\Helpers\PlainTitle;
+use BmltEnabled\Mayo\Rest\Helpers\PublicDescription;
+
 class Announcement {
     public static function init() {
         // Register post type on init
@@ -572,7 +575,7 @@ class Announcement {
                     if (is_array($title) && isset($title['rendered'])) {
                         $title = $title['rendered'];
                     }
-                    $title = html_entity_decode($title, ENT_QUOTES, 'UTF-8');
+                    $title = PlainTitle::from($title);
                     // Handle start_date from meta object or direct field
                     $start_date = $resolved['start_date'] ?? ($resolved['meta']['event_start_date'] ?? '');
 
@@ -619,8 +622,8 @@ class Announcement {
 
             $announcements[] = [
                 'id' => $post->ID,
-                'title' => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
-                'content' => apply_filters('the_content', $post->post_content),
+                'title' => PlainTitle::from($post->post_title),
+                'content' => PublicDescription::render($post),
                 'excerpt' => get_the_excerpt($post),
                 'permalink' => get_permalink($post->ID),
                 'display_start_date' => get_post_meta($post->ID, 'display_start_date', true),
@@ -681,8 +684,8 @@ class Announcement {
 
             $announcements[] = [
                 'id' => $post->ID,
-                'title' => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
-                'content' => apply_filters('the_content', $post->post_content),
+                'title' => PlainTitle::from($post->post_title),
+                'content' => PublicDescription::render($post),
                 'priority' => get_post_meta($post->ID, 'priority', true) ?: 'normal',
                 'is_active' => $is_active,
                 'display_start_date' => $start_date,
@@ -872,7 +875,7 @@ class Announcement {
 
             return [
                 'id' => $event->ID,
-                'title' => html_entity_decode($event->post_title, ENT_QUOTES, 'UTF-8'),
+                'title' => PlainTitle::from($event->post_title),
                 'permalink' => get_permalink($event->ID),
                 'slug' => $event->post_name,
                 'start_date' => get_post_meta($event->ID, 'event_start_date', true),

@@ -5,7 +5,7 @@ Tags: events, bmlt, narcotics anonymous, na
 Requires PHP: 8.2
 Requires at least: 6.7
 Tested up to: 7.0
-Stable tag: 1.9.14
+Stable tag: 1.9.15
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,6 +186,18 @@ This project is licensed under the GPL v2 or later.
    - Manage submitted events from the WordPress admin dashboard, where you can approve, edit, or delete events.
 
 == Changelog ==
+
+= 1.9.15 =
+* Security: the submitter's name, email and phone number on an event are now only shown to users who can edit that event. That covers WordPress REST API responses, blocks bound to those fields, and copying an event, which now needs permission to edit the original.
+* Security: event and announcement titles are now always shown as plain text, in every view, the print page and the API. HTML in a title is removed.
+* Security: shortcodes never run in events and announcements sent through the public Submit Event and Submit Announcement forms. They are shown as text, including after an editor changes the post, and also when they come from an embedded page, the title or a tag. Submissions still waiting for approval, including drafts, are covered when they are next saved or published. This includes the shortcodes WordPress itself uses for captions and galleries, and scripts or styles that contain square brackets. To use those, create the event or announcement in the WordPress admin instead.
+* Security: recurring patterns are now validated when they are submitted and when they are expanded, so an impossible pattern, date or timezone can no longer make event lists or the calendar feed hang or fail. Long-running series also load much faster. Monthly events saved without a day now repeat on the day the editor shows: the start date's day, or the first Sunday.
+* Security: the public forms now reject dates and times that can't be read. One such event or announcement can no longer stop the Events list in the admin, or the announcements on the site, from loading.
+* Security: announcements that aren't published can now only be read through the API by users who can edit them.
+* Security: the subscribe form now has the same protection against bots as the other public forms, sends an address at most one email per hour, and no longer reveals whether an address is already subscribed. Custom code that posts to `/subscribe` must now send a form token. Developers can change the wait with the `mayo_subscribe_resend_cooldown` filter.
+* Fix: an invisible character in an event no longer breaks the RSS feed.
+* Fix: copying an event that has tags no longer fails.
+* Fix: titles from external sites running older versions no longer show codes such as `&#8217;`.
 
 = 1.9.14 =
 * Improved event descriptions so plain-text web addresses (such as Zoom links or convention websites) and email addresses are automatically clickable in event lists, the calendar, the archive, single event pages and the RSS feed, including events sent through the submission form. Approvers no longer need to add the links by hand. Existing links, embeds and shortcodes are left as they are. [#374]

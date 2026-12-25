@@ -193,11 +193,31 @@ class DescriptionLinkifierTest extends TestCase {
 
         $callback = [DescriptionLinkifier::class, 'linkify'];
 
-        $this->assertSame('text', DescriptionLinkifier::render('text'));
+        $this->assertSame('text', DescriptionLinkifier::render($this->createMockPost(['ID' => 1, 'post_content' => 'text'])));
         $this->assertSame([
             ['add', 'the_content', $callback, 9],
             ['apply', 'the_content', 'text'],
             ['remove', 'the_content', $callback, 9],
         ], $calls);
+    }
+
+    /**
+     * Public submissions store "[" as an entity, padded before WordPress 7.2.
+     *
+     * @dataProvider encodedBrackets
+     */
+    public function testLinksNextToAnEncodedBracket(string $bracket): void {
+        $this->assertSame(
+            "Zoom $bracket<a href=\"https://zoom.us/j/1\">https://zoom.us/j/1</a>]",
+            DescriptionLinkifier::linkify("Zoom {$bracket}https://zoom.us/j/1]")
+        );
+        $this->assertSame(
+            "<a href=\"https://x.org/?a{$bracket}k]=1\">https://x.org/?a{$bracket}k]=1</a>",
+            str_replace('&#038;', '&', DescriptionLinkifier::linkify("https://x.org/?a{$bracket}k]=1"))
+        );
+    }
+
+    public function encodedBrackets(): array {
+        return [['&#91;'], ['&#091;']];
     }
 }

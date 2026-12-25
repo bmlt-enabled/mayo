@@ -677,4 +677,13 @@ class RssFeedTest extends TestCase {
         $method->setAccessible(true);
         return $method;
     }
+
+    public function testControlCharactersDoNotBreakTheFeed(): void {
+        $xml = RssFeed::build_rss_xml([[
+            'title' => "A\x08", 'link' => 'https://example.org', 'pub_date' => '', 'description' => '', 'content' => "Hall\x0B\u{FFFE}\u{FFFF} – é\n",
+        ]], 'Site', 'https://example.org', 'Feed');
+
+        $this->assertNotFalse(simplexml_load_string($xml));
+        $this->assertStringContainsString("Hall – é\n", $xml);
+    }
 }
