@@ -368,7 +368,8 @@ const ApiDocs = () => {
                     <code>GET /form-token</code> that is at least a few seconds old and has not been used before,
                     and must leave the hidden <code>mayo_website</code> field empty. Each IP address may submit
                     up to 10 times per hour. Requests from logged-in users who can edit posts (for example with an
-                    application password) skip these checks. The same rules apply to <code>POST /submit-announcement</code>.
+                    application password) skip these checks. The same rules apply to <code>POST /submit-announcement</code> and{' '}
+                    <code>POST /subscribe</code>.
                 </p>
 
                 <h3>Request Body (multipart/form-data)</h3>
@@ -941,7 +942,7 @@ fetch('${baseUrl}/wp-json/event-manager/v1/settings', {
                 <h3>Example</h3>
                 <pre><code>{`GET ${baseUrl}/wp-json/wp/v2/mayo_event?per_page=10&status=publish`}</code></pre>
 
-                <p>This provides access to all standard WordPress post fields plus the registered meta fields above.</p>
+                <p>This provides access to all standard WordPress post fields plus the registered meta fields above. The contact fields (<code>contact_name</code>, <code>email</code> and <code>phone</code>) are only included for users who can edit the event.</p>
             </div>
 
             <div className="card" id="usage-examples">

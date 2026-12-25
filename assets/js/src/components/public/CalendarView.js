@@ -219,10 +219,7 @@ const CalendarView = ({ events, timeFormat, currentDate: currentDateProp, onMont
                     {formatTime(event.meta.event_start_time)}
                 </span>
             )}
-            <span
-                className="event-title"
-                dangerouslySetInnerHTML={{ __html: event.title.rendered }}
-            />
+            <span className="event-title">{event.title.rendered}</span>
         </>
     );
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { apiFetch } from '../../util';
 import { useEventProvider } from '../providers/EventProvider';
+import { useSubmissionGuard } from './useSubmissionGuard';
 
 const SubscribeForm = () => {
     const [email, setEmail] = useState('');
@@ -24,6 +25,7 @@ const SubscribeForm = () => {
     });
 
     const { getServiceBodyName } = useEventProvider();
+    const submissionGuard = useSubmissionGuard();
 
     // Fetch available subscription options on mount
     useEffect(() => {
@@ -89,9 +91,10 @@ const SubscribeForm = () => {
 
         setIsSubmitting(true);
         setMessage(null);
+        let tooFast = false;
 
         try {
-            const body = { email };
+            const body = { email, ...submissionGuard.fields };
             if (hasOptions()) {
                 body.preferences = preferences;
             }
@@ -119,12 +122,18 @@ const SubscribeForm = () => {
                 });
             }
         } catch (error) {
+            tooFast = error.code === 'mayo_form_too_fast';
             setMessage({
                 type: 'error',
                 text: error.message || __('An error occurred. Please try again.', 'mayo-events-manager')
             });
         } finally {
             setIsSubmitting(false);
+            // Each token works once. One sent too soon wasn't used, and a new one
+            // would start the wait again.
+            if (!tooFast) {
+                submissionGuard.refresh();
+            }
         }
     };
 
@@ -139,6 +148,7 @@ const SubscribeForm = () => {
     return (
         <div className="mayo-subscribe-form">
             <form onSubmit={handleSubmit}>
+                {submissionGuard.honeypotField}
                 <div className="mayo-subscribe-input-group">
                     <input
                         type="email"

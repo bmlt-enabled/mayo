@@ -11,8 +11,8 @@ export const HONEYPOT_FIELD = 'mayo_website';
  *
  * Fetches a signed, single-use form token when the form loads (the REST
  * response isn't page-cached, so this works on cached pages) and exposes a
- * honeypot field that people never see. Call appendTo(formData) before
- * submitting and refresh() after every submit attempt, since each token can
+ * honeypot field that people never see. Call appendTo(formData), or add
+ * `fields` to a JSON body, before submitting and refresh() after every submit attempt, since each token can
  * be used only once.
  */
 export const useSubmissionGuard = () => {
@@ -39,6 +39,9 @@ export const useSubmissionGuard = () => {
             mounted.current = false;
         };
     }, [refresh]);
+
+    // For forms that send JSON.
+    const fields = { [TOKEN_FIELD]: token, [HONEYPOT_FIELD]: honeypot };
 
     const appendTo = useCallback((data) => {
         data.append(TOKEN_FIELD, token);
@@ -67,5 +70,5 @@ export const useSubmissionGuard = () => {
         </div>
     );
 
-    return { token, appendTo, refresh, honeypotField };
+    return { token, fields, appendTo, refresh, honeypotField };
 };

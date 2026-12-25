@@ -245,7 +245,8 @@ class RssFeed {
         $xml .= '</channel>' . "\n";
         $xml .= '</rss>' . "\n";
 
-        return $xml;
+        // XML doesn't allow control characters, U+FFFE or U+FFFF. One makes the whole feed unreadable.
+        return preg_replace('~[\x00-\x08\x0B\x0C\x0E-\x1F]|\xEF\xBF[\xBE\xBF]~', '', $xml);
     }
 
     public static function generate_rss_feed() {

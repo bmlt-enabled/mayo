@@ -106,7 +106,7 @@ const AnnouncementDetails = () => {
                 <header className="mayo-single-announcement-header">
                     <div className="mayo-announcement-priority-bar" style={{ backgroundColor: priorityColor }} />
                     <h1 className="mayo-single-announcement-title">
-                        <span dangerouslySetInnerHTML={{ __html: announcement.title }} />
+                        <span>{announcement.title}</span>
                     </h1>
                     {announcement.priority && announcement.priority !== 'normal' && (
                         <span

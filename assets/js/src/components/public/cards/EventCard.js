@@ -96,7 +96,7 @@ const EventCard = ({ event, timeFormat, forceExpanded }) => {
                     )}
                 </div>
                 <div className="mayo-event-summary">
-                    <h3 dangerouslySetInnerHTML={{ __html: event.title.rendered }} />
+                    <h3>{event.title.rendered}</h3>
                     {!hasValidDate && (
                         <div className="mayo-event-date-warning">
                             {__('No Date Set', 'mayo-events-manager')}

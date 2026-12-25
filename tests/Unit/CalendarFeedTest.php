@@ -389,4 +389,31 @@ class CalendarFeedTest extends TestCase {
         $reflection = new ReflectionClass(CalendarFeed::class);
         return $reflection->getMethod($methodName);
     }
+
+    public function testNullByteInTimezoneFallsBackToUtc(): void {
+        $post = $this->createMockPost(['ID' => 9, 'post_title' => 'T', 'post_content' => '']);
+        $this->setPostMeta(9, ['event_start_date' => '2099-01-01', 'timezone' => "UTC\0x"]);
+
+        $this->assertSame('UTC', $this->getPrivateMethod('build_vevent')->invoke(null, $post, 'example.com')['tzid']);
+    }
+
+    /** @dataProvider degeneratePatterns */
+    public function testExpansionAlwaysEnds(string $start, array $pattern, int $expected): void {
+        $tz = new \DateTimeZone('UTC');
+        $occurrences = $this->getPrivateMethod('expand_occurrences')->invoke(
+            null, $pattern, new \DateTime("$start 10:00", $tz), new \DateTime("$start 11:00", $tz), [], $tz
+        );
+
+        $this->assertCount($expected, $occurrences);
+    }
+
+    public function degeneratePatterns(): array {
+        return [
+            'day 99 falls back to the start day' => ['2027-03-10', ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'date', 'monthlyDate' => 99], 60],
+            'the 31st, only ever in February' => ['2027-02-01', ['type' => 'monthly', 'interval' => 12, 'monthlyType' => 'date', 'monthlyDate' => 31], 1],
+            'monthly without an anchor' => ['2027-03-10', ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'weekday'], 1],
+            'an occurrence on the end date' => ['2027-01-31', ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'date', 'endDate' => '2027-05-31'], 3],
+            'weekdays that do not exist' => ['2027-03-01', ['type' => 'weekly', 'interval' => 1, 'weekdays' => [9]], 260],
+        ];
+    }
 }

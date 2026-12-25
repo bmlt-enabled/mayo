@@ -211,7 +211,7 @@ class AdminTest extends TestCase {
             'ID' => 200,
             'post_type' => 'mayo_event',
             'post_title' => 'Test Event',
-            'post_content' => 'Event description'
+            'post_content' => 'In &#91;Hall A] and &#091;Hall B]'
         ]);
 
         $this->setPostMeta(200, [
@@ -247,6 +247,7 @@ class AdminTest extends TestCase {
         $this->assertNotEmpty($emails);
         $this->assertEquals('submitter@example.com', $emails[0]['to']);
         $this->assertStringContainsString('Test Event', $emails[0]['subject']);
+        $this->assertStringContainsString('In [Hall A] and [Hall B]', $emails[0]['message']);
     }
 
     /**
@@ -543,6 +544,7 @@ class AdminTest extends TestCase {
      * Test add_row_actions adds copy action for mayo_event
      */
     public function testAddRowActionsAddsCopyForMayoEvent(): void {
+        Functions\when('current_user_can')->justReturn(true);
         $post = $this->createMockPost([
             'ID' => 500,
             'post_type' => 'mayo_event'
@@ -1551,5 +1553,87 @@ class AdminTest extends TestCase {
         $this->assertTrue($errorSent);
 
         $_POST = [];
+    }
+
+    /** @dataProvider contactDetailViewers */
+    public function testCoreRestHidesContactDetailsFromNonEditors(bool $canEdit): void {
+        Functions\when('current_user_can')->alias(function ($cap, $id = null) use ($canEdit) {
+            return $cap === 'edit_post' && $id === 7 && $canEdit;
+        });
+        $post = $this->createMockPost(['ID' => 7, 'post_type' => 'mayo_event']);
+        $contact = ['contact_name' => 'Jane', 'email' => 'jane@example.org', 'phone' => '555-0100'];
+        $response = new \WP_REST_Response(['id' => 7, 'meta' => ['event_type' => 'Service'] + $contact]);
+
+        $data = Admin::hide_contact_details($response, $post)->get_data();
+
+        $this->assertSame(['event_type' => 'Service'] + ($canEdit ? $contact : []), $data['meta']);
+    }
+
+    public function contactDetailViewers(): array {
+        return ['public' => [false], 'editor' => [true]];
+    }
+
+    public function testHideContactDetailsAcceptsResponsesWithoutMeta(): void {
+        $response = new \WP_REST_Response(['id' => 7]);
+        $post = $this->createMockPost(['ID' => 7]);
+
+        $this->assertSame(['id' => 7], Admin::hide_contact_details($response, $post)->get_data());
+    }
+
+    /** @dataProvider contactDetailViewers */
+    public function testBoundContactDetailsNeedEditAccess(bool $canEdit): void {
+        Functions\when('current_user_can')->justReturn($canEdit);
+        Functions\when('get_post_type')->justReturn('mayo_event');
+        $block = (object) ['context' => ['postId' => 7]];
+
+        $this->assertSame(
+            $canEdit ? 'a@b.org' : '',
+            Admin::hide_bound_contact_details('a@b.org', 'core/post-meta', ['key' => 'email'], $block)
+        );
+        $this->assertSame('Hall', Admin::hide_bound_contact_details('Hall', 'core/post-meta', ['key' => 'location_name'], $block));
+    }
+
+    public function testCopyNeedsEditAccessToTheOriginal(): void {
+        $_POST = ['_ajax_nonce' => 'n', 'post_id' => 7];
+        Functions\when('wp_verify_nonce')->justReturn(true);
+        Functions\when('current_user_can')->alias(fn($capability) => $capability === 'edit_posts');
+        $refused = false;
+        Functions\when('wp_send_json_error')->alias(function () use (&$refused) {
+            $refused = true;
+        });
+
+        Admin::handle_copy_event();
+
+        $this->assertTrue($refused);
+    }
+
+    /** The mark has to be there when the copy is created, so its content is encoded too. */
+    public function testCopyOfASubmissionStaysASubmission(): void {
+        $_POST = ['_ajax_nonce' => 'n', 'post_id' => 100];
+        $this->mockGetPost($this->createMockPost(['ID' => 100, 'post_type' => 'mayo_event', 'post_status' => 'publish', 'post_content' => 'x']));
+        Functions\when('wp_verify_nonce')->justReturn(true);
+        Functions\when('current_user_can')->justReturn(true);
+        Functions\when('get_current_user_id')->justReturn(1);
+        Functions\when('wp_send_json_error')->justReturn(null);
+        $saved = [];
+        Functions\when('wp_insert_post')->alias(function ($post) use (&$saved) {
+            $saved[] = $post['meta_input'] ?? null;
+            return 0;
+        });
+
+        Admin::handle_copy_event();
+        $this->setPostMeta(100, ['_mayo_submitted' => 1]);
+        Admin::handle_copy_event();
+
+        $this->assertSame([null, ['_mayo_submitted' => 1]], $saved);
+    }
+
+    public function testUnreadableDatesDoNotStopTheEventList(): void {
+        foreach ([['event_start_date' => 'soon'], ['event_start_date' => '2027-01-05', 'timezone' => 'Nowhere/City']] as $meta) {
+            $this->setPostMeta(411, $meta);
+            ob_start();
+            Admin::render_custom_columns('event_datetime', 411);
+            $this->assertSame('Invalid date', ob_get_clean());
+        }
     }
 }

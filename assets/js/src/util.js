@@ -34,6 +34,14 @@ export const convertToUnicode = (str) => {
         .join('');
 };
 
+// For text placed in HTML that is built as a string rather than by React.
+export const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 export const parseLocalDate = (dateString) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
         return null;
@@ -276,15 +284,17 @@ export const apiFetch = async (endpoint, options = {}) => {
             // Prefer the REST API error message (e.g. WP_Error) when present
             // so callers can show a meaningful reason instead of a bare status.
             let message = `API error: ${response.status} ${response.statusText}`;
+            let code;
             try {
                 const errorBody = await response.json();
                 if (errorBody && errorBody.message) {
                     message = errorBody.message;
+                    code = errorBody.code;
                 }
             } catch (e) {
                 // Response body wasn't JSON; keep the status-based message.
             }
-            throw new Error(message);
+            throw Object.assign(new Error(message), { code });
         }
 
         return await response.json();

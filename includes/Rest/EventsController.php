@@ -14,6 +14,10 @@ use BmltEnabled\Mayo\Rest\Helpers\EmailNotification;
 use BmltEnabled\Mayo\Rest\Helpers\ParallelHttp;
 use BmltEnabled\Mayo\Rest\Helpers\ServiceBodyLookup;
 use BmltEnabled\Mayo\Rest\Helpers\SubmissionGuard;
+use BmltEnabled\Mayo\Rest\Helpers\PlainTitle;
+use BmltEnabled\Mayo\Rest\Helpers\PublicDescription;
+use BmltEnabled\Mayo\Rest\Helpers\SubmittedDates;
+use BmltEnabled\Mayo\Rest\Helpers\RecurringPattern;
 
 /**
  * REST API controller for events
@@ -98,12 +102,22 @@ class EventsController {
     public static function submit_event($request) {
         $params = $request->get_params();
 
+        $date_error = SubmittedDates::check(
+            $params,
+            ['event_start_date', 'event_end_date'],
+            ['event_start_time', 'event_end_time']
+        );
+        if ($date_error) {
+            return $date_error;
+        }
+
         // Create the post first
         $post_data = [
             'post_title'   => sanitize_text_field($params['event_name']),
-            'post_content' => sanitize_textarea_field($params['description'] ?? ''),
+            'post_content' => PublicDescription::sanitize($params['description'] ?? ''),
             'post_status'  => 'pending',
-            'post_type'    => 'mayo_event'
+            'post_type'    => 'mayo_event',
+            'meta_input'   => [PublicDescription::SUBMITTED_META => 1]
         ];
 
         $post_id = wp_insert_post($post_data);
@@ -121,7 +135,7 @@ class EventsController {
         add_post_meta($post_id, 'event_end_date', sanitize_text_field($params['event_end_date']));
         add_post_meta($post_id, 'event_start_time', sanitize_text_field($params['event_start_time']));
         add_post_meta($post_id, 'event_end_time', sanitize_text_field($params['event_end_time']));
-        add_post_meta($post_id, 'timezone', sanitize_text_field($params['timezone']));
+        add_post_meta($post_id, 'timezone', SubmittedDates::timezone($params['timezone']));
         add_post_meta($post_id, 'service_body', sanitize_text_field($params['service_body']));
         add_post_meta($post_id, 'email', sanitize_email($params['email']));
         add_post_meta($post_id, 'contact_name', sanitize_text_field($params['contact_name']));
@@ -133,40 +147,7 @@ class EventsController {
                 ? json_decode($params['recurring_pattern'], true)
                 : $params['recurring_pattern'];
 
-            if (!is_array($recurring_pattern)) {
-                $recurring_pattern = [];
-            }
-
-            $sanitized_pattern = [
-                'type' => isset($recurring_pattern['type']) ? sanitize_text_field($recurring_pattern['type']) : 'none',
-                'interval' => isset($recurring_pattern['interval']) ? intval($recurring_pattern['interval']) : 1,
-                'endDate' => isset($recurring_pattern['endDate']) ? sanitize_text_field($recurring_pattern['endDate']) : null
-            ];
-
-            if (isset($recurring_pattern['type']) && $recurring_pattern['type'] === 'weekly' && !empty($recurring_pattern['weekdays']) && is_array($recurring_pattern['weekdays'])) {
-                $sanitized_pattern['weekdays'] = array_map('intval', $recurring_pattern['weekdays']);
-            } elseif (isset($recurring_pattern['type']) && $recurring_pattern['type'] === 'monthly') {
-                $sanitized_pattern['monthlyType'] = isset($recurring_pattern['monthlyType']) ? sanitize_text_field($recurring_pattern['monthlyType']) : 'date';
-                if ($sanitized_pattern['monthlyType'] === 'date' && isset($recurring_pattern['monthlyDate'])) {
-                    $sanitized_pattern['monthlyDate'] = intval($recurring_pattern['monthlyDate']);
-                } elseif ($sanitized_pattern['monthlyType'] === 'relative') {
-                    // Anchor (e.g. "3,2" = 3rd Tuesday) kept as text; offset lands on a target weekday.
-                    if (isset($recurring_pattern['monthlyWeekday'])) {
-                        $sanitized_pattern['monthlyWeekday'] = sanitize_text_field($recurring_pattern['monthlyWeekday']);
-                    }
-                    $sanitized_pattern['relativeOffsetWeekday'] = isset($recurring_pattern['relativeOffsetWeekday'])
-                        ? max(0, min(6, intval($recurring_pattern['relativeOffsetWeekday'])))
-                        : 1;
-                    $direction = isset($recurring_pattern['relativeOffsetDirection'])
-                        ? sanitize_text_field($recurring_pattern['relativeOffsetDirection'])
-                        : 'before';
-                    $sanitized_pattern['relativeOffsetDirection'] = in_array($direction, ['before', 'after'], true) ? $direction : 'before';
-                } elseif (isset($recurring_pattern['monthlyWeekday'])) {
-                    $sanitized_pattern['monthlyWeekday'] = sanitize_text_field($recurring_pattern['monthlyWeekday']);
-                }
-            }
-
-            add_post_meta($post_id, 'recurring_pattern', $sanitized_pattern);
+            add_post_meta($post_id, 'recurring_pattern', RecurringPattern::sanitize($recurring_pattern));
         }
 
         // Add location metadata
@@ -186,7 +167,7 @@ class EventsController {
             wp_set_post_categories($post_id, $categories_array);
         }
         if (!empty($params['tags'])) {
-            wp_set_post_tags($post_id, $params['tags']);
+            wp_set_post_tags($post_id, PublicDescription::sanitize_tags($params['tags']));
         }
 
         // Handle file uploads using helper
@@ -195,7 +176,11 @@ class EventsController {
         // Send email notification
         self::send_event_submission_email($post_id, $params);
 
-        // Format response data
+        // Format response data. Embedding would make this request fetch every
+        // link in the description, and nobody has approved those yet.
+        if (isset($GLOBALS['wp_embed'])) {
+            remove_filter('the_content', [$GLOBALS['wp_embed'], 'autoembed'], 8);
+        }
         $formatted_event = self::format_event($post_id);
 
         return new \WP_REST_Response($formatted_event, 200);
@@ -701,7 +686,7 @@ class EventsController {
 
         try {
             $tz = !empty($meta['timezone']) ? new \DateTimeZone($meta['timezone']) : wp_timezone();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $tz = wp_timezone();
         }
 
@@ -710,7 +695,7 @@ class EventsController {
 
         try {
             $ends_at = new DateTime($end, $tz);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return true;
         }
         $ends_at->setTime((int)($parts[0] ?? 23), (int)($parts[1] ?? 59), (int)($parts[2] ?? 59));
@@ -752,7 +737,7 @@ class EventsController {
         foreach ($posts as $post) {
             $events[] = [
                 'id' => $post->ID,
-                'title' => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
+                'title' => PlainTitle::from($post->post_title),
                 'start_date' => get_post_meta($post->ID, 'event_start_date', true),
                 'permalink' => get_permalink($post->ID),
                 'edit_link' => get_edit_post_link($post->ID, 'raw'),
@@ -813,7 +798,7 @@ class EventsController {
         foreach ($local_posts as $post) {
             $all_events[] = [
                 'id' => $post->ID,
-                'title' => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
+                'title' => PlainTitle::from($post->post_title),
                 'slug' => $post->post_name,
                 'start_date' => get_post_meta($post->ID, 'event_start_date', true),
                 'permalink' => get_permalink($post->ID),
@@ -867,7 +852,7 @@ class EventsController {
                     if (is_array($title) && isset($title['rendered'])) {
                         $title = $title['rendered'];
                     }
-                    $title = html_entity_decode($title, ENT_QUOTES, 'UTF-8');
+                    $title = PlainTitle::from($title);
 
                     if (!empty($search)) {
                         if (stripos($title, $search) === false) {
@@ -942,7 +927,7 @@ class EventsController {
 
         return new \WP_REST_Response([
             'id' => $post->ID,
-            'title' => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
+            'title' => PlainTitle::from($post->post_title),
             'start_date' => get_post_meta($post->ID, 'event_start_date', true),
             'end_date' => get_post_meta($post->ID, 'event_end_date', true),
             'start_time' => get_post_meta($post->ID, 'event_start_time', true),
@@ -968,10 +953,10 @@ class EventsController {
         $data = [
             'id' => $post->ID,
             'title' => [
-                'rendered' => html_entity_decode(get_the_title($post), ENT_QUOTES, 'UTF-8')
+                'rendered' => PlainTitle::from(get_the_title($post))
             ],
             'content' => [
-                'rendered' => DescriptionLinkifier::render($post->post_content)
+                'rendered' => DescriptionLinkifier::render($post)
             ],
             'link' => get_permalink($post),
             'meta' => [
@@ -1044,8 +1029,9 @@ class EventsController {
             $recurring_pattern = is_string($params['recurring_pattern'])
                 ? json_decode($params['recurring_pattern'], true)
                 : $params['recurring_pattern'];
+            $recurring_pattern = RecurringPattern::sanitize($recurring_pattern);
 
-            if (is_array($recurring_pattern) && isset($recurring_pattern['type']) && $recurring_pattern['type'] !== 'none') {
+            if ($recurring_pattern['type'] !== 'none') {
                 $recurring_info = "\n" . __('Recurring Pattern:', 'mayo-events-manager') . ' ';
                 switch ($recurring_pattern['type']) {
                     case 'daily':
@@ -1953,6 +1939,7 @@ class EventsController {
             // Tag events with source info
             foreach ($events as &$event) {
                 $event['source_id'] = $sid;
+                $event['title'] = self::external_title($event);
                 $event['source']    = [
                     'type' => 'external',
                     'id'   => $sid,
@@ -1978,6 +1965,15 @@ class EventsController {
             'sources' => $all_sources,
             '_debug'  => $all_debug,
         ];
+    }
+
+    /**
+     * An external event's title as plain text. Other sites may run an older
+     * Mayo, which sends entities or HTML, and the views show titles as text.
+     */
+    private static function external_title($event) {
+        $title = $event['title'] ?? '';
+        return ['rendered' => PlainTitle::from(is_array($title) ? ($title['rendered'] ?? '') : $title)];
     }
 
     /**
@@ -2145,6 +2141,7 @@ class EventsController {
             // Attach source info to each event (service bodies are in the sources array)
             foreach ($events as &$event) {
                 $event['source_id'] = $source['id'];
+                $event['title'] = self::external_title($event);
                 $event['source'] = [
                     'type' => 'external',
                     'id' => $source['id'],
@@ -2250,6 +2247,7 @@ class EventsController {
      * @return array
      */
     private static function generate_recurring_events($post, $pattern) {
+        $pattern = RecurringPattern::sanitize($pattern);
         $weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         $events = [];
         $start = new DateTime(get_post_meta($post->ID, 'event_start_date', true));
@@ -2269,17 +2267,32 @@ class EventsController {
             $max_events = 10;
         }
 
+        // The same for every occurrence, and rendering a description can be slow.
+        $event = self::format_event($post);
+
+        // No loop may depend on finding occurrences to end: a pattern can
+        // match no date at all (the 31st, every 12 months from February).
+        $max_steps = $max_events * 12;
+
         if ($pattern['type'] === 'monthly') {
+            if ($pattern['monthlyType'] !== 'date' && !isset($pattern['monthlyWeekday'])) {
+                return [];
+            }
+
             $current = clone $start;
             $interval = $pattern['interval'];
             $current->modify('first day of +' . $interval . ' month');
 
-            while (($end === null || $current <= $end) && count($events) < $max_events) {
+            for ($step = 0; $step < $max_steps && ($end === null || $current <= $end) && count($events) < $max_events; $step++) {
+                if ((int)$current->format('Y') > RecurringPattern::MAX_YEAR) {
+                    break;
+                }
                 $current_year = (int)$current->format('Y');
                 $current_month = (int)$current->format('m');
 
-                if (isset($pattern['monthlyType']) && $pattern['monthlyType'] === 'date') {
-                    $day = (int)$pattern['monthlyDate'];
+                if ($pattern['monthlyType'] === 'date') {
+                    // The editor shows the start date's day until another one is picked.
+                    $day = $pattern['monthlyDate'] ?? (int)$start->format('j');
                     $days_in_month = (int)$current->format('t');
                     if ($day > $days_in_month) {
                         $current->modify('first day of +' . $interval . ' month');
@@ -2287,11 +2300,6 @@ class EventsController {
                     }
                     $current->setDate($current_year, $current_month, $day);
                 } else {
-                    if (!isset($pattern['monthlyWeekday'])) {
-                        $current->modify('first day of +' . $interval . ' month');
-                        continue;
-                    }
-
                     list($week, $weekday) = explode(',', $pattern['monthlyWeekday']);
                     $week = (int)$week;
                     $weekday = (int)$weekday;
@@ -2337,7 +2345,7 @@ class EventsController {
                 if ($occurrence <= $end || $end === null) {
                     $occurrence_date = $occurrence->format('Y-m-d');
                     if (!in_array($occurrence_date, $skipped_occurrences)) {
-                        $events[] = self::format_recurring_event($post, clone $occurrence);
+                        $events[] = self::format_recurring_event($post, clone $occurrence, $event);
                     }
                 }
 
@@ -2347,7 +2355,7 @@ class EventsController {
         } elseif ($pattern['type'] === 'yearly') {
             foreach (self::yearly_occurrence_dates($start, $pattern, $end, $max_events) as $occurrence) {
                 if (!in_array($occurrence->format('Y-m-d'), $skipped_occurrences)) {
-                    $events[] = self::format_recurring_event($post, $occurrence);
+                    $events[] = self::format_recurring_event($post, $occurrence, $event);
                 }
             }
         } else {
@@ -2358,7 +2366,10 @@ class EventsController {
             $current = clone $start;
             $current->add($interval);
 
-            while (($end === null || $current <= $end) && count($events) < $max_events) {
+            for ($step = 0; $step < $max_steps && ($end === null || $current <= $end) && count($events) < $max_events; $step++) {
+                if ((int)$current->format('Y') > RecurringPattern::MAX_YEAR) {
+                    break;
+                }
                 if ($pattern['type'] === 'weekly' && !empty($pattern['weekdays'])) {
                     $interval_start = clone $current;
                     $interval_end = clone $current;
@@ -2370,7 +2381,7 @@ class EventsController {
                         if (in_array($current_day, $pattern['weekdays'])) {
                             $current_date = $interval_start->format('Y-m-d');
                             if (!in_array($current_date, $skipped_occurrences)) {
-                                $events[] = self::format_recurring_event($post, clone $interval_start);
+                                $events[] = self::format_recurring_event($post, clone $interval_start, $event);
                             }
                         }
 
@@ -2379,7 +2390,7 @@ class EventsController {
                 } else {
                     $current_date = $current->format('Y-m-d');
                     if (!in_array($current_date, $skipped_occurrences)) {
-                        $events[] = self::format_recurring_event($post, $current);
+                        $events[] = self::format_recurring_event($post, $current, $event);
                     }
                 }
 
@@ -2410,9 +2421,10 @@ class EventsController {
         $day = (int)$start->format('j');
         $dates = [];
 
-        while (count($dates) < $limit) {
+        // 12 steps per date is enough for Feb 29, and ends for years checkdate() never accepts.
+        for ($step = 0; $step < $limit * 12 && count($dates) < $limit; $step++) {
             $year += $interval;
-            if ($year > 9999) {
+            if ($year > RecurringPattern::MAX_YEAR) {
                 break;
             }
             if (!checkdate($month, $day, $year)) {
@@ -2434,10 +2446,10 @@ class EventsController {
      *
      * @param \WP_Post $post Post object
      * @param DateTime $date Event date
+     * @param array $event The event from format_event()
      * @return array
      */
-    private static function format_recurring_event($post, $date) {
-        $event = self::format_event($post);
+    private static function format_recurring_event($post, $date, $event) {
         $event['meta']['event_start_date'] = $date->format('Y-m-d');
 
         $original_start_date = get_post_meta($post->ID, 'event_start_date', true);

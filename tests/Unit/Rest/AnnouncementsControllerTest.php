@@ -810,4 +810,72 @@ class AnnouncementsControllerTest extends TestCase {
 
         $this->assertEquals(200, $response->get_status());
     }
+
+    public function testSubmittedShortcodesAreNeutralised(): void {
+        $stored = null;
+        $tags = null;
+        Functions\when('wp_insert_post')->alias(function ($data) use (&$stored) {
+            $stored = $data;
+            return 200;
+        });
+        Functions\when('wp_set_post_tags')->alias(function ($id, $value) use (&$tags) {
+            $tags = $value;
+        });
+        Functions\when('add_post_meta')->justReturn(true);
+        Functions\when('get_bloginfo')->justReturn('Test Site');
+
+        AnnouncementsController::submit_announcement($this->createRestRequest('POST', '/event-manager/v1/submit-announcement', [
+            'title' => 'News', 'description' => 'see [gallery]', 'tags' => 'a,[gallery]',
+        ]));
+
+        $this->assertSame('see &#091;gallery]', $stored['post_content']);
+        $this->assertSame(['_mayo_submitted' => 1], $stored['meta_input']);
+        $this->assertSame('a,gallery', $tags);
+    }
+
+    public function testUnreadableDatesAreRejected(): void {
+        Functions\expect('wp_insert_post')->never();
+
+        $response = AnnouncementsController::submit_announcement($this->createRestRequest('POST', '/event-manager/v1/submit-announcement', [
+            'title' => 'News', 'end_date' => '2099-01-01 foo',
+        ]));
+
+        $this->assertInstanceOf(\WP_Error::class, $response);
+        $this->assertSame('invalid_date', $response->get_error_code());
+    }
+
+    /** Older submissions may already hold such dates. */
+    public function testStoredUnreadableDatesDoNotStopTheList(): void {
+        $post = $this->createMockPost(['ID' => 101, 'post_type' => 'mayo_announcement', 'post_status' => 'publish']);
+        $this->mockGetPosts([$post]);
+        Functions\when('get_the_excerpt')->justReturn('');
+        Functions\when('get_the_post_thumbnail_url')->justReturn('');
+        Functions\when('wp_get_post_terms')->justReturn([]);
+
+        foreach ([['display_end_date' => '2099-01-01 foo'], ['display_start_date' => 'soon'],
+            ['display_end_date' => '2099-01-01', 'display_timezone' => 'Nowhere/City']] as $meta) {
+            $this->setPostMeta(101, $meta);
+            foreach (['true', 'false'] as $active) {
+                $request = new \WP_REST_Request('GET', '/event-manager/v1/announcements');
+                $request->set_param('active', $active);
+                $this->assertSame(1, AnnouncementsController::get_announcements($request)->get_data()['total']);
+            }
+        }
+    }
+
+    public function testUnapprovedAnnouncementsAreOnlyShownToTheirEditors(): void {
+        $post = $this->createMockPost(['ID' => 100, 'post_type' => 'mayo_announcement', 'post_status' => 'pending']);
+        Functions\when('get_post')->justReturn($post);
+        Functions\when('get_the_excerpt')->justReturn('');
+        Functions\when('get_the_post_thumbnail_url')->justReturn('');
+        Functions\when('wp_get_post_terms')->justReturn([]);
+        $request = new \WP_REST_Request('GET', '/event-manager/v1/announcement/100');
+        $request->set_param('id', '100');
+
+        Functions\when('current_user_can')->justReturn(false);
+        $this->assertInstanceOf(\WP_Error::class, AnnouncementsController::get_announcement($request));
+
+        Functions\when('current_user_can')->justReturn(true);
+        $this->assertInstanceOf(\WP_REST_Response::class, AnnouncementsController::get_announcement($request));
+    }
 }

@@ -11,6 +11,12 @@ use Mockery;
  * Testable Subscriber class that allows mocking $wpdb
  */
 class TestableSubscriber extends Subscriber {
+    public static $created = 0;
+
+    public static function create_table() {
+        self::$created++;
+    }
+
     public static $mockWpdb = null;
 
     protected static function get_wpdb() {
@@ -27,6 +33,9 @@ class TestableSubscriber extends Subscriber {
 
 class SubscriberTest extends TestCase {
 
+    /** Whether the subscriber got an email in this cooldown period. */
+    private $claimed = false;
+
     protected function setUp(): void {
         parent::setUp();
         $this->mockPostMeta();
@@ -36,6 +45,8 @@ class SubscriberTest extends TestCase {
                 'bmlt_root_server' => 'https://bmlt.example.com'
             ]
         ]);
+
+        $this->claimed = false;
 
         // Mock wp_json_encode
         Functions\when('wp_json_encode')->alias(function($data) {
@@ -74,6 +85,17 @@ class SubscriberTest extends TestCase {
     private function createMockWpdb() {
         $mock = Mockery::mock('wpdb');
         $mock->prefix = 'wp_';
+        $mock->shouldReceive('query')->byDefault()->andReturnUsing(function () {
+            $changed = $this->claimed ? 0 : 1;
+            $this->claimed = true;
+            return $changed;
+        });
+        $mock->shouldReceive('update')
+            ->withArgs(fn($table, $data) => $data === ['last_email_at' => 0])
+            ->andReturnUsing(function () {
+                $this->claimed = false;
+                return 1;
+            });
         return $mock;
     }
 
@@ -466,7 +488,6 @@ class SubscriberTest extends TestCase {
 
         // No existing subscriber
         $mockWpdb->shouldReceive('prepare')
-            ->once()
             ->andReturn('SELECT * FROM wp_mayo_subscribers WHERE email = "test@example.com"');
 
         $mockWpdb->shouldReceive('get_row')
@@ -494,7 +515,6 @@ class SubscriberTest extends TestCase {
         $mockWpdb = $this->createMockWpdb();
 
         $mockWpdb->shouldReceive('prepare')
-            ->once()
             ->andReturn('SQL');
 
         $mockWpdb->shouldReceive('get_row')
@@ -517,9 +537,9 @@ class SubscriberTest extends TestCase {
     }
 
     /**
-     * Test subscribe returns error when email already active
+     * Test subscribe doesn't reveal that an email is already active
      */
-    public function testSubscribeReturnsErrorWhenEmailAlreadyActive(): void {
+    public function testSubscribeDoesNotRevealActiveSubscribers(): void {
         $mockWpdb = $this->createMockWpdb();
 
         $existingSubscriber = (object)[
@@ -529,15 +549,17 @@ class SubscriberTest extends TestCase {
             'token' => 'existingtoken123'
         ];
 
-        $mockWpdb->shouldReceive('prepare')->once()->andReturn('SQL');
+        $mockWpdb->shouldReceive('prepare')->andReturn('SQL');
         $mockWpdb->shouldReceive('get_row')->once()->andReturn($existingSubscriber);
 
         TestableSubscriber::$mockWpdb = $mockWpdb;
 
         $result = TestableSubscriber::subscribe('test@example.com');
 
-        $this->assertFalse($result['success']);
-        $this->assertEquals('already_subscribed', $result['code']);
+        // The caller can't tell; the subscriber gets an email saying so.
+        $this->assertTrue($result['success']);
+        $this->assertEquals('confirmation_sent', $result['code']);
+        $this->assertStringContainsString('already subscribed', $this->getCapturedEmails()[0]['message']);
     }
 
     /**
@@ -553,7 +575,7 @@ class SubscriberTest extends TestCase {
             'token' => 'existingtoken123'
         ];
 
-        $mockWpdb->shouldReceive('prepare')->once()->andReturn('SQL');
+        $mockWpdb->shouldReceive('prepare')->andReturn('SQL');
         $mockWpdb->shouldReceive('get_row')->once()->andReturn($existingSubscriber);
 
         TestableSubscriber::$mockWpdb = $mockWpdb;
@@ -561,7 +583,7 @@ class SubscriberTest extends TestCase {
         $result = TestableSubscriber::subscribe('test@example.com');
 
         $this->assertTrue($result['success']);
-        $this->assertEquals('confirmation_resent', $result['code']);
+        $this->assertEquals('confirmation_sent', $result['code']);
     }
 
     /**
@@ -577,7 +599,7 @@ class SubscriberTest extends TestCase {
             'token' => 'existingtoken123'
         ];
 
-        $mockWpdb->shouldReceive('prepare')->once()->andReturn('SQL');
+        $mockWpdb->shouldReceive('prepare')->andReturn('SQL');
         $mockWpdb->shouldReceive('get_row')->once()->andReturn($existingSubscriber);
         $mockWpdb->shouldReceive('update')->once()->andReturn(1);
 
@@ -586,7 +608,7 @@ class SubscriberTest extends TestCase {
         $result = TestableSubscriber::subscribe('test@example.com');
 
         $this->assertTrue($result['success']);
-        $this->assertEquals('resubscribed', $result['code']);
+        $this->assertEquals('confirmation_sent', $result['code']);
     }
 
     /**
@@ -595,8 +617,9 @@ class SubscriberTest extends TestCase {
     public function testSubscribeReturnsErrorOnDatabaseFailure(): void {
         $mockWpdb = $this->createMockWpdb();
 
-        $mockWpdb->shouldReceive('prepare')->once()->andReturn('SQL');
+        $mockWpdb->shouldReceive('prepare')->andReturn('SQL');
         $mockWpdb->shouldReceive('get_row')->once()->andReturn(null);
+        $mockWpdb->shouldReceive('get_var')->andReturn(null);
         $mockWpdb->shouldReceive('insert')->once()->andReturn(false);
 
         TestableSubscriber::$mockWpdb = $mockWpdb;
@@ -1699,5 +1722,117 @@ class SubscriberTest extends TestCase {
         $method = $reflection->getMethod($methodName);
         $method->setAccessible(true);
         return $method;
+    }
+
+    private function mockExistingSubscriber(string $status): void {
+        $mockWpdb = $this->createMockWpdb();
+        $mockWpdb->shouldReceive('prepare')->andReturn('SQL');
+        $mockWpdb->shouldReceive('get_row')->andReturn((object) [
+            'id' => 1, 'email' => 'test@example.com', 'status' => $status, 'token' => 'abc123'
+        ]);
+        $mockWpdb->shouldReceive('update')->andReturn(1);
+        TestableSubscriber::$mockWpdb = $mockWpdb;
+    }
+
+    /** @dataProvider knownStatuses */
+    public function testRepeatedRequestsSendOneEmail(string $status): void {
+        $this->mockExistingSubscriber($status);
+
+        $results = [];
+        foreach (['test@example.com', 'TEST@example.com', 'test@example.com'] as $email) {
+            $results[] = TestableSubscriber::subscribe($email);
+        }
+
+        $this->assertCount(1, $this->getCapturedEmails());
+        $this->assertSame($results[0], $results[1]);
+        $this->assertSame($results[0], $results[2]);
+        $this->assertSame('confirmation_sent', $results[0]['code']);
+    }
+
+    public function knownStatuses(): array {
+        return [['active'], ['pending'], ['unsubscribed']];
+    }
+
+    public function testFailedEmailCanBeRetriedAtOnce(): void {
+        $this->mockExistingSubscriber('pending');
+        $attempts = 0;
+        Functions\when('wp_mail')->alias(function () use (&$attempts) {
+            $attempts++;
+            return false;
+        });
+
+        TestableSubscriber::subscribe('test@example.com');
+        TestableSubscriber::subscribe('test@example.com');
+
+        $this->assertSame(2, $attempts);
+    }
+
+    public function testConfirmingAndUnsubscribingEndTheCooldown(): void {
+        foreach (['confirm' => 'pending', 'unsubscribe' => 'active'] as $action => $status) {
+            $this->mockExistingSubscriber($status);
+            TestableSubscriber::subscribe('test@example.com');
+            $this->assertTrue($this->claimed);
+
+            TestableSubscriber::$action('abc123');
+            $this->assertFalse($this->claimed);
+        }
+    }
+
+    public function testCooldownStartsBeforeTheEmailIsSent(): void {
+        $this->mockExistingSubscriber('pending');
+        $held = null;
+        Functions\when('wp_mail')->alias(function () use (&$held) {
+            $held = $this->claimed;
+            return true;
+        });
+
+        TestableSubscriber::subscribe('test@example.com');
+
+        $this->assertTrue($held);
+    }
+
+    public function testClaimAddsTheColumnWhenItIsMissing(): void {
+        $this->mockExistingSubscriber('active');
+        TestableSubscriber::$mockWpdb->shouldReceive('query')->twice()->andReturn(false, 1);
+        TestableSubscriber::$created = 0;
+
+        TestableSubscriber::subscribe('test@example.com');
+
+        $this->assertSame(1, TestableSubscriber::$created);
+        $this->assertCount(1, $this->getCapturedEmails());
+    }
+
+    public function testLosingTheRaceToAddAnAddressLooksTheSame(): void {
+        foreach (['5' => 'confirmation_sent', '' => 'database_error'] as $id => $code) {
+            $mockWpdb = $this->createMockWpdb();
+            $mockWpdb->shouldReceive('prepare')->andReturn('SQL');
+            $mockWpdb->shouldReceive('get_row')->andReturn(null);
+            $mockWpdb->shouldReceive('insert')->andReturn(false);
+            $mockWpdb->shouldReceive('get_var')->andReturn($id ?: null);
+            TestableSubscriber::$mockWpdb = $mockWpdb;
+
+            $this->assertSame($code, TestableSubscriber::subscribe('test@example.com')['code']);
+        }
+        $this->assertCount(0, $this->getCapturedEmails());
+    }
+
+    public function testAdminStatusChangeEndsTheCooldown(): void {
+        $this->mockExistingSubscriber('unsubscribed');
+        TestableSubscriber::subscribe('test@example.com');
+        TestableSubscriber::update_status(1, 'unsubscribed');
+        TestableSubscriber::subscribe('test@example.com');
+
+        $this->assertCount(2, $this->getCapturedEmails());
+    }
+
+    public function testCooldownCanBeTurnedOff(): void {
+        $this->mockExistingSubscriber('active');
+        Functions\when('apply_filters')->alias(fn($hook, $value) => $hook === 'mayo_subscribe_resend_cooldown' ? 0 : $value);
+
+        TestableSubscriber::subscribe('test@example.com');
+        TestableSubscriber::subscribe('test@example.com');
+
+        $this->assertCount(2, $this->getCapturedEmails());
+        $this->assertFalse($this->claimed);
     }
 }

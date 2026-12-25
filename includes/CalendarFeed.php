@@ -4,6 +4,9 @@ namespace BmltEnabled\Mayo;
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+use BmltEnabled\Mayo\Rest\Helpers\PlainTitle;
+use BmltEnabled\Mayo\Rest\Helpers\RecurringPattern;
+
 class CalendarFeed {
     const MAX_EVENTS = 500;
     const CACHE_MAX_AGE = 900;
@@ -68,7 +71,7 @@ class CalendarFeed {
                 if (!empty($built['tzid'])) {
                     $timezones_used[$built['tzid']] = true;
                 }
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 error_log('Mayo ICS Feed Event Processing Error: ' . $e->getMessage());
                 continue;
             }
@@ -185,7 +188,7 @@ class CalendarFeed {
 
         try {
             $tz = new \DateTimeZone($tzid);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $tzid = 'UTC';
             $tz = new \DateTimeZone('UTC');
         }
@@ -200,6 +203,7 @@ class CalendarFeed {
         $exdates = [];
         $expand_fallback = false;
         if (is_array($pattern) && isset($pattern['type']) && $pattern['type'] !== 'none') {
+            $pattern = RecurringPattern::sanitize($pattern);
             $rrule = self::build_rrule($pattern, $tz);
             if ($rrule !== null) {
                 foreach ($skipped_occurrences as $skip) {
@@ -222,9 +226,9 @@ class CalendarFeed {
         if ($location) {
             $description .= "Location: " . $location . "\n";
         }
-        $description .= wp_strip_all_tags($post->post_content);
+        $description .= html_entity_decode(wp_strip_all_tags($post->post_content), ENT_QUOTES, 'UTF-8');
 
-        $summary       = html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8');
+        $summary       = PlainTitle::from($post->post_title);
         $url           = get_permalink($post->ID);
         $created       = gmdate('Ymd\THis\Z', strtotime($post->post_date_gmt));
         $last_modified = gmdate('Ymd\THis\Z', strtotime($post->post_modified_gmt));
@@ -366,9 +370,10 @@ class CalendarFeed {
      */
     private static function expand_occurrences($pattern, $start_dt, $end_dt, $skipped, $tz) {
         $weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        $pattern = RecurringPattern::sanitize($pattern);
         $duration = $start_dt->diff($end_dt);
         $occurrences = [['start' => clone $start_dt, 'end' => clone $end_dt]];
-        $end_pattern = !empty($pattern['endDate']) ? new \DateTime($pattern['endDate'], $tz) : null;
+        $end_pattern = !empty($pattern['endDate']) ? new \DateTime($pattern['endDate'] . ' 23:59:59', $tz) : null;
 
         $max = 0;
         switch ($pattern['type'] ?? '') {
@@ -378,15 +383,24 @@ class CalendarFeed {
             default: return $occurrences;
         }
 
+        $max_steps = $max * 12;
+
         if ($pattern['type'] === 'monthly') {
+            if ($pattern['monthlyType'] !== 'date' && !isset($pattern['monthlyWeekday'])) {
+                return $occurrences;
+            }
+
             $current  = clone $start_dt;
             $interval = max(1, intval($pattern['interval'] ?? 1));
             $current->modify('first day of +' . $interval . ' month');
-            while (($end_pattern === null || $current <= $end_pattern) && count($occurrences) < $max) {
+            for ($step = 0; $step < $max_steps && ($end_pattern === null || $current <= $end_pattern) && count($occurrences) < $max; $step++) {
+                if ((int)$current->format('Y') > RecurringPattern::MAX_YEAR) {
+                    break;
+                }
                 $year  = (int)$current->format('Y');
                 $month = (int)$current->format('m');
-                if (isset($pattern['monthlyType']) && $pattern['monthlyType'] === 'date') {
-                    $day = (int)$pattern['monthlyDate'];
+                if ($pattern['monthlyType'] === 'date') {
+                    $day = $pattern['monthlyDate'] ?? (int)$start_dt->format('j');
                     $days_in_month = (int)$current->format('t');
                     if ($day > $days_in_month) {
                         $current->modify('first day of +' . $interval . ' month');
@@ -394,10 +408,6 @@ class CalendarFeed {
                     }
                     $current->setDate($year, $month, $day);
                 } else {
-                    if (!isset($pattern['monthlyWeekday'])) {
-                        $current->modify('first day of +' . $interval . ' month');
-                        continue;
-                    }
                     list($week, $weekday) = explode(',', $pattern['monthlyWeekday']);
                     $week = (int)$week; $weekday = (int)$weekday;
                     $current->setDate($year, $month, 1);
@@ -431,7 +441,10 @@ class CalendarFeed {
             $spec = new \DateInterval('P' . $interval . ($pattern['type'] === 'daily' ? 'D' : ($pattern['type'] === 'weekly' ? 'W' : 'M')));
             $current = clone $start_dt;
             $current->add($spec);
-            while (($end_pattern === null || $current <= $end_pattern) && count($occurrences) < $max) {
+            for ($step = 0; $step < $max_steps && ($end_pattern === null || $current <= $end_pattern) && count($occurrences) < $max; $step++) {
+                if ((int)$current->format('Y') > RecurringPattern::MAX_YEAR) {
+                    break;
+                }
                 if ($pattern['type'] === 'weekly' && !empty($pattern['weekdays'])) {
                     $is = clone $current;
                     $ie = clone $current;
@@ -471,7 +484,7 @@ class CalendarFeed {
     private static function build_vtimezone($tzid) {
         try {
             $tz = new \DateTimeZone($tzid);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return '';
         }
 

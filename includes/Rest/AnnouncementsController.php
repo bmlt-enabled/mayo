@@ -9,6 +9,9 @@ use BmltEnabled\Mayo\Rest\Helpers\TaxonomyQuery;
 use BmltEnabled\Mayo\Rest\Helpers\FileUpload;
 use BmltEnabled\Mayo\Rest\Helpers\EmailNotification;
 use BmltEnabled\Mayo\Rest\Helpers\SubmissionGuard;
+use BmltEnabled\Mayo\Rest\Helpers\PlainTitle;
+use BmltEnabled\Mayo\Rest\Helpers\PublicDescription;
+use BmltEnabled\Mayo\Rest\Helpers\SubmittedDates;
 
 /**
  * REST API controller for announcement management
@@ -174,23 +177,10 @@ class AnnouncementsController {
                 $announcement_timezone = get_post_meta($post->ID, 'display_timezone', true);
                 $effective_timezone = !empty($announcement_timezone) ? $announcement_timezone : $timezone;
 
-                // Create end DateTime with proper time and timezone
-                $tz = new \DateTimeZone($effective_timezone);
-                $end_datetime = new \DateTime($end_date_str, $tz);
-                if (!empty($end_time_str)) {
-                    $time_parts = explode(':', $end_time_str);
-                    $end_datetime->setTime(
-                        (int)($time_parts[0] ?? 23),
-                        (int)($time_parts[1] ?? 59),
-                        (int)($time_parts[2] ?? 59)
-                    );
-                } else {
-                    // If no end time specified, use end of day
-                    $end_datetime->setTime(23, 59, 59);
-                }
+                $end_datetime = self::display_datetime($end_date_str, $end_time_str, $effective_timezone, [23, 59, 59]);
 
                 // Announcement is active if end datetime is in the future
-                return $end_datetime >= $now;
+                return !$end_datetime || $end_datetime >= $now;
             });
         }
 
@@ -206,6 +196,26 @@ class AnnouncementsController {
             'announcements' => $announcements,
             'total' => count($announcements)
         ]);
+    }
+
+    /**
+     * When an announcement starts or stops showing.
+     *
+     * @param string $date
+     * @param string $time
+     * @param string|\DateTimeZone $timezone
+     * @param int[] $default_time Hour, minute and second to use for missing parts.
+     * @return \DateTime|null Null if the date or timezone can't be read, which counts as not set.
+     */
+    private static function display_datetime($date, $time, $timezone, $default_time) {
+        try {
+            $datetime = new \DateTime($date, $timezone instanceof \DateTimeZone ? $timezone : new \DateTimeZone($timezone));
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $parts = empty($time) ? [] : array_map('intval', explode(':', $time));
+        [$hour, $minute, $second] = $parts + $default_time;
+        return $datetime->setTime($hour, $minute, $second);
     }
 
     /**
@@ -251,7 +261,8 @@ class AnnouncementsController {
         $id = intval($request['id']);
         $post = get_post($id);
 
-        if (!$post || $post->post_type !== 'mayo_announcement') {
+        if (!$post || $post->post_type !== 'mayo_announcement'
+            || ($post->post_status !== 'publish' && !current_user_can('edit_post', $post->ID))) {
             return new \WP_Error('not_found', 'Announcement not found', ['status' => 404]);
         }
 
@@ -290,12 +301,18 @@ class AnnouncementsController {
     public static function submit_announcement($request) {
         $params = $request->get_params();
 
+        $date_error = SubmittedDates::check($params, ['start_date', 'end_date'], ['start_time', 'end_time']);
+        if ($date_error) {
+            return $date_error;
+        }
+
         // Create the post
         $post_data = [
             'post_title'   => sanitize_text_field($params['title']),
-            'post_content' => sanitize_textarea_field($params['description'] ?? ''),
+            'post_content' => PublicDescription::sanitize($params['description'] ?? ''),
             'post_status'  => 'pending',
-            'post_type'    => 'mayo_announcement'
+            'post_type'    => 'mayo_announcement',
+            'meta_input'   => [PublicDescription::SUBMITTED_META => 1]
         ];
 
         $post_id = wp_insert_post($post_data);
@@ -339,7 +356,7 @@ class AnnouncementsController {
             wp_set_post_categories($post_id, $categories_array);
         }
         if (!empty($params['tags'])) {
-            wp_set_post_tags($post_id, $params['tags']);
+            wp_set_post_tags($post_id, PublicDescription::sanitize_tags($params['tags']));
         }
 
         // Handle file uploads using helper
@@ -461,7 +478,7 @@ class AnnouncementsController {
                 if (is_array($title) && isset($title['rendered'])) {
                     $title = $title['rendered'];
                 }
-                $title = html_entity_decode($title, ENT_QUOTES, 'UTF-8');
+                $title = PlainTitle::from($title);
                 // Handle start_date from meta object or direct field
                 $start_date = $resolved['start_date'] ?? ($resolved['meta']['event_start_date'] ?? '');
                 $linked_event_data[] = [
@@ -504,42 +521,22 @@ class AnnouncementsController {
         }
 
         // Use the announcement's own timezone if set, otherwise get timezone from $now
-        $tz = !empty($display_timezone) ? new \DateTimeZone($display_timezone) : $now->getTimezone();
+        $tz = !empty($display_timezone) ? $display_timezone : $now->getTimezone();
 
         $is_active = true;
 
         // Check start date/time
         if ($display_start_date) {
-            $start_datetime = new \DateTime($display_start_date, $tz);
-            if (!empty($display_start_time)) {
-                $time_parts = explode(':', $display_start_time);
-                $start_datetime->setTime(
-                    (int)($time_parts[0] ?? 0),
-                    (int)($time_parts[1] ?? 0),
-                    (int)($time_parts[2] ?? 0)
-                );
-            } else {
-                $start_datetime->setTime(0, 0, 0);
-            }
-            if ($start_datetime > $now) {
+            $start_datetime = self::display_datetime($display_start_date, $display_start_time, $tz, [0, 0, 0]);
+            if ($start_datetime && $start_datetime > $now) {
                 $is_active = false;
             }
         }
 
         // Check end date/time
         if ($display_end_date && $is_active) {
-            $end_datetime = new \DateTime($display_end_date, $tz);
-            if (!empty($display_end_time)) {
-                $time_parts = explode(':', $display_end_time);
-                $end_datetime->setTime(
-                    (int)($time_parts[0] ?? 23),
-                    (int)($time_parts[1] ?? 59),
-                    (int)($time_parts[2] ?? 59)
-                );
-            } else {
-                $end_datetime->setTime(23, 59, 59);
-            }
-            if ($end_datetime < $now) {
+            $end_datetime = self::display_datetime($display_end_date, $display_end_time, $tz, [23, 59, 59]);
+            if ($end_datetime && $end_datetime < $now) {
                 $is_active = false;
             }
         }
@@ -551,8 +548,8 @@ class AnnouncementsController {
 
         return [
             'id' => $post->ID,
-            'title' => html_entity_decode($post->post_title, ENT_QUOTES, 'UTF-8'),
-            'content' => apply_filters('the_content', $post->post_content),
+            'title' => PlainTitle::from($post->post_title),
+            'content' => PublicDescription::render($post),
             'excerpt' => get_the_excerpt($post),
             'permalink' => $permalink,
             'link' => $permalink,

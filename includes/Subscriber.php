@@ -7,12 +7,18 @@
 
 namespace BmltEnabled\Mayo;
 
+use BmltEnabled\Mayo\Rest\Helpers\PlainTitle;
+use BmltEnabled\Mayo\Rest\Helpers\PublicDescription;
+
 class Subscriber
 {
     /**
      * Table name (without prefix)
      */
     const TABLE_NAME = 'mayo_subscribers';
+
+    /** Default seconds between subscription emails to the same address. */
+    const RESEND_COOLDOWN = 3600;
 
     /**
      * Get the wpdb instance
@@ -56,6 +62,7 @@ class Subscriber
             preferences LONGTEXT DEFAULT NULL,
             confirmed_at DATETIME DEFAULT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            last_email_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
             UNIQUE KEY email (email),
             KEY token (token),
             KEY status (status)
@@ -76,6 +83,10 @@ class Subscriber
     /**
      * Subscribe an email address
      * Creates a pending subscriber and sends confirmation email
+     *
+     * The result is the same whether or not the address is already known, so
+     * the public form can't be used to find out who is subscribed. An address
+     * that is already known gets at most one email per cooldown period.
      *
      * @param string $email Email address to subscribe
      * @param array|null $preferences Optional subscription preferences
@@ -106,11 +117,8 @@ class Subscriber
 
         if ($existing) {
             if ($existing->status === 'active') {
-                return [
-                    'success' => false,
-                    'code' => 'already_subscribed',
-                    'message' => __('This email is already subscribed.', 'mayo-events-manager')
-                ];
+                self::send_once('send_already_subscribed_email', $email, $existing->token);
+                return self::confirmation_sent_result();
             } elseif ($existing->status === 'pending') {
                 // Update preferences and resend confirmation email
                 if ($preferences_json) {
@@ -122,13 +130,13 @@ class Subscriber
                         ['%d']
                     );
                 }
-                self::send_confirmation_email($email, $existing->token);
-                return [
-                    'success' => true,
-                    'code' => 'confirmation_resent',
-                    'message' => __('A confirmation email has been sent. Please check your inbox (and spam folder).', 'mayo-events-manager')
-                ];
+                self::send_once('send_confirmation_email', $email, $existing->token);
+                return self::confirmation_sent_result();
             } elseif ($existing->status === 'unsubscribed') {
+                if (!self::claim_email($email)) {
+                    return self::confirmation_sent_result();
+                }
+
                 // Re-subscribe: generate new token and set to pending
                 $token = self::generate_token();
                 $update_data = [
@@ -150,12 +158,8 @@ class Subscriber
                     $update_format,
                     ['%d']
                 );
-                self::send_confirmation_email($email, $token);
-                return [
-                    'success' => true,
-                    'code' => 'resubscribed',
-                    'message' => __('A confirmation email has been sent. Please check your inbox (and spam folder).', 'mayo-events-manager')
-                ];
+                self::send_claimed('send_confirmation_email', $email, $token);
+                return self::confirmation_sent_result();
             }
         }
 
@@ -178,6 +182,11 @@ class Subscriber
         $result = $wpdb->insert($table_name, $insert_data, $insert_format);
 
         if ($result === false) {
+            // A parallel request may have added the address first. An error here
+            // would tell that it wasn't subscribed before.
+            if ($wpdb->get_var($wpdb->prepare("SELECT id FROM $table_name WHERE email = %s", $email))) {
+                return self::confirmation_sent_result();
+            }
             return [
                 'success' => false,
                 'code' => 'database_error',
@@ -186,13 +195,87 @@ class Subscriber
         }
 
         // Send confirmation email
-        self::send_confirmation_email($email, $token);
+        self::send_once('send_confirmation_email', $email, $token);
 
+        return self::confirmation_sent_result();
+    }
+
+    /**
+     * The response to every accepted subscription request.
+     */
+    private static function confirmation_sent_result()
+    {
         return [
             'success' => true,
             'code' => 'confirmation_sent',
             'message' => __('A confirmation email has been sent. Please check your inbox (and spam folder).', 'mayo-events-manager')
         ];
+    }
+
+    /**
+     * Claim the one email an address may get per cooldown period.
+     *
+     * Of several requests at the same moment only one may get it, so looking
+     * and claiming is a single statement: only one request changes the row.
+     *
+     * @param string $email Address of an existing subscriber
+     * @return bool Whether an email may be sent now.
+     */
+    private static function claim_email($email)
+    {
+        /** Seconds between subscription emails to the same address. */
+        $seconds = (int) apply_filters('mayo_subscribe_resend_cooldown', self::RESEND_COOLDOWN);
+        if ($seconds <= 0) {
+            return true;
+        }
+        $wpdb = static::get_wpdb();
+        $table_name = self::get_table_name();
+        $now = time();
+
+        $sql = $wpdb->prepare(
+            "UPDATE $table_name SET last_email_at = %d WHERE email = %s AND last_email_at <= %d",
+            $now,
+            $email,
+            $now - $seconds
+        );
+        $claimed = $wpdb->query($sql);
+        if ($claimed === false) {
+            // The table may not have the column yet.
+            static::create_table();
+            $claimed = $wpdb->query($sql);
+        }
+        return (bool) $claimed;
+    }
+
+    /**
+     * Let the next request send an email again.
+     *
+     * @param array $where Column and value that identify the subscriber
+     */
+    private static function end_cooldown($where)
+    {
+        static::get_wpdb()->update(self::get_table_name(), ['last_email_at' => 0], $where);
+    }
+
+    private static function send_once($method, $email, $token)
+    {
+        if (self::claim_email($email)) {
+            self::send_claimed($method, $email, $token);
+        }
+    }
+
+    /**
+     * Send an email that claim_email() allowed. If that fails the person may retry.
+     *
+     * @param string $method Method that sends the email and returns whether it did
+     * @param string $email
+     * @param string $token
+     */
+    private static function send_claimed($method, $email, $token)
+    {
+        if (!self::$method($email, $token)) {
+            self::end_cooldown(['email' => $email]);
+        }
     }
 
     /**
@@ -284,6 +367,8 @@ class Subscriber
             ['%d']
         );
 
+        self::end_cooldown(['id' => $subscriber->id]);
+
         // Send welcome email
         self::send_welcome_email($subscriber->email, $subscriber->token);
 
@@ -335,6 +420,7 @@ class Subscriber
             ['%s'],
             ['%d']
         );
+        self::end_cooldown(['id' => $subscriber->id]);
 
         return [
             'success' => true,
@@ -389,6 +475,9 @@ class Subscriber
         $id = intval($id);
         $status = sanitize_text_field($status);
         $table_name = self::get_table_name();
+
+        // After an admin changes a subscriber, the person may subscribe again at once.
+        self::end_cooldown(['id' => $id]);
 
         $data = ['status' => $status];
         $format = ['%s'];
@@ -630,6 +719,7 @@ class Subscriber
      *
      * @param string $email Email address
      * @param string $token Confirmation token
+     * @return bool Whether the email was sent
      */
     private static function send_confirmation_email($email, $token)
     {
@@ -656,6 +746,40 @@ class Subscriber
         if (!$result) {
             error_log('Mayo Subscriber: Failed to send confirmation email to ' . $email);
         }
+
+        return (bool) $result;
+    }
+
+    /**
+     * Tell a subscriber that someone tried to subscribe their address again.
+     *
+     * @param string $email Email address
+     * @param string $token Subscriber token for the preferences link
+     * @return bool Whether the email was sent
+     */
+    private static function send_already_subscribed_email($email, $token)
+    {
+        $manage_url = add_query_arg([
+            'mayo_unsubscribe' => $token
+        ], home_url());
+
+        $site_name = get_bloginfo('name');
+
+        /* translators: %s: site name */
+        $subject = sprintf(__('You are already subscribed to %s announcements', 'mayo-events-manager'), $site_name);
+
+        /* translators: %s: site name */
+        $message = sprintf(__('We received a request to subscribe this address to announcements from %s. You are already subscribed, so there is nothing to confirm.', 'mayo-events-manager'), $site_name) . "\n\n";
+        $message .= __('Manage preferences / Unsubscribe:', 'mayo-events-manager') . " {$manage_url}\n\n";
+        $message .= __("If you didn't request this, you can safely ignore this email.", 'mayo-events-manager');
+
+        $result = wp_mail($email, $subject, $message, ['Content-Type: text/plain; charset=UTF-8']);
+
+        if (!$result) {
+            error_log('Mayo Subscriber: Failed to send already subscribed email to ' . $email);
+        }
+
+        return (bool) $result;
     }
 
     /**
@@ -713,9 +837,9 @@ class Subscriber
         $announcement_data = self::get_announcement_data($announcement_id);
 
         $site_name = get_bloginfo('name');
-        $title = html_entity_decode(get_the_title($announcement_id), ENT_QUOTES, 'UTF-8');
-        $content = apply_filters('the_content', $announcement->post_content);
-        $content_plain = wp_strip_all_tags($content);
+        $title = PlainTitle::from(get_the_title($announcement_id));
+        $content = PublicDescription::render($announcement);
+        $content_plain = html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8');
         $permalink = get_permalink($announcement_id);
 
         // Get linked events
@@ -872,7 +996,7 @@ class Subscriber
             $resolved = Announcement::resolve_event_ref($ref);
 
             if ($resolved) {
-                $event_title = html_entity_decode($resolved['title'], ENT_QUOTES, 'UTF-8');
+                $event_title = PlainTitle::from($resolved['title']);
                 $event_permalink = $resolved['permalink'];
                 $is_external = isset($resolved['source']) && $resolved['source']['type'] === 'external';
 

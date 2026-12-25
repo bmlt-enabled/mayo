@@ -4,7 +4,13 @@ namespace BmltEnabled\Mayo;
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
+use BmltEnabled\Mayo\Rest\Helpers\PlainTitle;
+use BmltEnabled\Mayo\Rest\Helpers\PublicDescription;
+
 class Admin {
+    /** The submitter's contact details, which only editors of the event may see. */
+    private const CONTACT_FIELDS = ['contact_name', 'email', 'phone'];
+
     /**
      * Capability for the Mayo menu and the pages content editors use.
      *
@@ -47,6 +53,44 @@ class Admin {
         
         // Post status transition hook for event publish notifications
         add_action('transition_post_status', [__CLASS__, 'handle_event_status_transition'], 10, 3);
+
+        PublicDescription::init();
+        add_filter('rest_prepare_mayo_event', [__CLASS__, 'hide_contact_details'], 10, 2);
+        add_filter('block_bindings_source_value', [__CLASS__, 'hide_bound_contact_details'], 10, 4);
+    }
+
+    /**
+     * Leave the submitter's contact details out of core REST responses, unless
+     * the user can edit the event. The block editor needs them; nobody else does.
+     *
+     * @param \WP_REST_Response $response
+     * @param \WP_Post $post
+     * @return \WP_REST_Response
+     */
+    public static function hide_contact_details($response, $post) {
+        if (current_user_can('edit_post', $post->ID)) {
+            return $response;
+        }
+
+        $data = $response->get_data();
+        if (isset($data['meta']) && is_array($data['meta'])) {
+            $data['meta'] = array_diff_key($data['meta'], array_flip(self::CONTACT_FIELDS));
+            $response->set_data($data);
+        }
+        return $response;
+    }
+
+    /**
+     * The same rule for blocks bound to an event's fields: they can show any
+     * field that is in the REST API.
+     */
+    public static function hide_bound_contact_details($value, $source, $args, $block) {
+        $post_id = (int) ($block->context['postId'] ?? 0);
+        if ($source === 'core/post-meta' && in_array($args['key'] ?? '', self::CONTACT_FIELDS, true)
+            && get_post_type($post_id) === 'mayo_event' && !current_user_can('edit_post', $post_id)) {
+            return '';
+        }
+        return $value;
     }
 
     public static function register_post_type() {
@@ -309,89 +353,11 @@ class Admin {
                 }
                 break;
             case 'event_datetime':
-                $start_date = get_post_meta($post_id, 'event_start_date', true);
-                $end_date = get_post_meta($post_id, 'event_end_date', true);
-                $start_time = get_post_meta($post_id, 'event_start_time', true);
-                $end_time = get_post_meta($post_id, 'event_end_time', true);
-                $timezone = get_post_meta($post_id, 'timezone', true);
-                $recurring_pattern = get_post_meta($post_id, 'recurring_pattern', true);
-                $skipped_occurrences = get_post_meta($post_id, 'skipped_occurrences', true) ?: [];
-                
-                // Create a DateTimeZone object from the stored timezone
-                $tz = !empty($timezone) ? new \DateTimeZone($timezone) : wp_timezone();
-                
-                // Get timezone abbreviation to display
-                $timezone_abbr = '';
-                if (!empty($timezone)) {
-                    // Create a datetime in the event's timezone to get its abbreviation
-                    $dt_for_tz = new \DateTime('now', $tz);
-                    $timezone_abbr = $dt_for_tz->format('T'); // Gets timezone abbreviation (like EDT, PST)
-                }
-                
-                // Format start date/time
-                if ($start_date) {
-                    // Create DateTime object with the event's timezone
-                    $start_dt = new \DateTime($start_date . ' ' . ($start_time ?: '00:00:00'), $tz);
-                    $start_formatted = $start_dt->format('M j, Y');
-                    if ($start_time) {
-                        $start_formatted .= ' ' . $start_dt->format('g:i A');
-                    }
-                }
-                
-                // Format end date/time
-                if ($end_date || $end_time) {
-                    $end_formatted = '';
-                    if ($end_date) {
-                        // Create DateTime object with the event's timezone
-                        $end_dt = new \DateTime($end_date . ' ' . ($end_time ?: '00:00:00'), $tz);
-                        $end_formatted = $end_dt->format('M j, Y');
-                    } else if ($start_date) {
-                        // Use start date with end time
-                        $end_dt = new \DateTime($start_date . ' ' . ($end_time ?: '00:00:00'), $tz);
-                        $end_formatted = $end_dt->format('M j, Y');
-                    }
-                    
-                    if ($end_time) {
-                        if (isset($end_dt)) {
-                            $end_formatted .= ' ' . $end_dt->format('g:i A');
-                        }
-                    }
-                    
-                    if ($start_formatted && $end_formatted) {
-                        $display = "$start_formatted - $end_formatted";
-                        if (!empty($timezone_abbr)) {
-                            $display .= " ($timezone_abbr)";
-                        }
-                        echo esc_html($display);
-                    } else {
-                        $display = $start_formatted ?: $end_formatted;
-                        if (!empty($timezone_abbr) && !empty($display)) {
-                            $display .= " ($timezone_abbr)";
-                        }
-                        echo esc_html($display);
-                    }
-                } else {
-                    $display = $start_formatted ?? '';
-                    if (!empty($timezone_abbr) && !empty($display)) {
-                        $display .= " ($timezone_abbr)";
-                    }
-                    echo esc_html($display);
-                }
-                
-                // Add recurring information below the date/time
-                if ($recurring_pattern && $recurring_pattern['type'] !== 'none') {
-                    echo '<br><small class="recurring-indicator">';
-                    echo '🔄 ' . esc_html__('Recurring', 'mayo-events-manager');
-
-                    // Add skipped count if any
-                    if (!empty($skipped_occurrences)) {
-                        echo ' • ' . esc_html(sprintf(
-                            /* translators: %d: number of skipped occurrences */
-                            _n('%d skipped', '%d skipped', count($skipped_occurrences), 'mayo-events-manager'),
-                            count($skipped_occurrences)
-                        ));
-                    }
-                    echo '</small>';
+                try {
+                    self::render_datetime_column($post_id);
+                } catch (\Throwable $e) {
+                    // Without this, one unreadable date stops the whole list.
+                    esc_html_e('Invalid date', 'mayo-events-manager');
                 }
                 break;
             case 'status':
@@ -405,6 +371,93 @@ class Admin {
                 }
 
                 break;
+        }
+    }
+
+    private static function render_datetime_column($post_id) {
+        $start_date = get_post_meta($post_id, 'event_start_date', true);
+        $end_date = get_post_meta($post_id, 'event_end_date', true);
+        $start_time = get_post_meta($post_id, 'event_start_time', true);
+        $end_time = get_post_meta($post_id, 'event_end_time', true);
+        $timezone = get_post_meta($post_id, 'timezone', true);
+        $recurring_pattern = get_post_meta($post_id, 'recurring_pattern', true);
+        $skipped_occurrences = get_post_meta($post_id, 'skipped_occurrences', true) ?: [];
+        
+        // Create a DateTimeZone object from the stored timezone
+        $tz = !empty($timezone) ? new \DateTimeZone($timezone) : wp_timezone();
+        
+        // Get timezone abbreviation to display
+        $timezone_abbr = '';
+        if (!empty($timezone)) {
+            // Create a datetime in the event's timezone to get its abbreviation
+            $dt_for_tz = new \DateTime('now', $tz);
+            $timezone_abbr = $dt_for_tz->format('T'); // Gets timezone abbreviation (like EDT, PST)
+        }
+        
+        // Format start date/time
+        if ($start_date) {
+            // Create DateTime object with the event's timezone
+            $start_dt = new \DateTime($start_date . ' ' . ($start_time ?: '00:00:00'), $tz);
+            $start_formatted = $start_dt->format('M j, Y');
+            if ($start_time) {
+                $start_formatted .= ' ' . $start_dt->format('g:i A');
+            }
+        }
+        
+        // Format end date/time
+        if ($end_date || $end_time) {
+            $end_formatted = '';
+            if ($end_date) {
+                // Create DateTime object with the event's timezone
+                $end_dt = new \DateTime($end_date . ' ' . ($end_time ?: '00:00:00'), $tz);
+                $end_formatted = $end_dt->format('M j, Y');
+            } else if ($start_date) {
+                // Use start date with end time
+                $end_dt = new \DateTime($start_date . ' ' . ($end_time ?: '00:00:00'), $tz);
+                $end_formatted = $end_dt->format('M j, Y');
+            }
+            
+            if ($end_time) {
+                if (isset($end_dt)) {
+                    $end_formatted .= ' ' . $end_dt->format('g:i A');
+                }
+            }
+            
+            if ($start_formatted && $end_formatted) {
+                $display = "$start_formatted - $end_formatted";
+                if (!empty($timezone_abbr)) {
+                    $display .= " ($timezone_abbr)";
+                }
+                echo esc_html($display);
+            } else {
+                $display = $start_formatted ?: $end_formatted;
+                if (!empty($timezone_abbr) && !empty($display)) {
+                    $display .= " ($timezone_abbr)";
+                }
+                echo esc_html($display);
+            }
+        } else {
+            $display = $start_formatted ?? '';
+            if (!empty($timezone_abbr) && !empty($display)) {
+                $display .= " ($timezone_abbr)";
+            }
+            echo esc_html($display);
+        }
+        
+        // Add recurring information below the date/time
+        if ($recurring_pattern && $recurring_pattern['type'] !== 'none') {
+            echo '<br><small class="recurring-indicator">';
+            echo '🔄 ' . esc_html__('Recurring', 'mayo-events-manager');
+
+            // Add skipped count if any
+            if (!empty($skipped_occurrences)) {
+                echo ' • ' . esc_html(sprintf(
+                    /* translators: %d: number of skipped occurrences */
+                    _n('%d skipped', '%d skipped', count($skipped_occurrences), 'mayo-events-manager'),
+                    count($skipped_occurrences)
+                ));
+            }
+            echo '</small>';
         }
     }
 
@@ -638,7 +691,7 @@ class Admin {
     }
 
     public static function add_row_actions($actions, $post) {
-        if ($post->post_type === 'mayo_event') {
+        if ($post->post_type === 'mayo_event' && current_user_can('edit_post', $post->ID)) {
             $actions['copy'] = '<a href="' . esc_url(admin_url('admin-ajax.php?action=copy_event&post=' . $post->ID)) . '">' . esc_html__('Copy', 'mayo-events-manager') . '</a>';
         }
         return $actions;
@@ -651,7 +704,7 @@ class Admin {
         }
 
         $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
-        if ($post_id > 0 && current_user_can('edit_posts')) {
+        if ($post_id > 0 && current_user_can('edit_posts') && current_user_can('edit_post', $post_id)) {
             $original_post = get_post($post_id);
             if (!$original_post || $original_post->post_type !== 'mayo_event') {
                 wp_send_json_error(__('Invalid event', 'mayo-events-manager'));
@@ -666,6 +719,9 @@ class Admin {
                 'post_type' => 'mayo_event',
                 'post_author' => get_current_user_id(),
             ];
+            if (PublicDescription::is_submitted($post_id)) {
+                $new_post['meta_input'] = [PublicDescription::SUBMITTED_META => 1];
+            }
 
             $new_post_id = wp_insert_post($new_post);
             if ($new_post_id && !is_wp_error($new_post_id)) {
@@ -706,7 +762,7 @@ class Admin {
                     wp_set_post_categories($new_post_id, $categories);
                 }
                 
-                $tags = wp_get_post_tags($post_id);
+                $tags = wp_get_post_tags($post_id, ['fields' => 'names']);
                 if (!empty($tags)) {
                     wp_set_post_tags($new_post_id, $tags);
                 }
@@ -780,7 +836,7 @@ class Admin {
         
         // Build params array for email content
         $params = [
-            'event_name' => get_the_title($post),
+            'event_name' => PlainTitle::from(get_the_title($post)),
             'event_type' => $event_type,
             'event_start_date' => $event_start_date,
             'event_end_date' => $event_end_date,
@@ -791,7 +847,8 @@ class Admin {
             'contact_name' => $contact_name,
             'email' => $submitter_email,
             'phone' => $phone,
-            'description' => $post->post_content,
+            // Plain text email: show the brackets PublicDescription encoded.
+            'description' => preg_replace('~&#0*91;~', '[', $post->post_content),
             'location_name' => $location_name,
             'location_address' => $location_address,
             'location_details' => $location_details,

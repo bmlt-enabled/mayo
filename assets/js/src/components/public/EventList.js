@@ -6,7 +6,7 @@ import CalendarView from './CalendarView';
 import { getCalendarRange } from './calendarLayout';
 import EventFilters from './EventFilters';
 import { useEventProvider } from '../providers/EventProvider';
-import { apiFetch } from '../../util';
+import { apiFetch, escapeHtml } from '../../util';
 import { getUserTimezone } from '../../timezones';
 
 const EMPTY_FILTERS = { event_type: [], service_body: [], categories: [], tags: [] };
@@ -568,7 +568,7 @@ const EventList = ({ widget = false, settings = {} }) => {
             <!DOCTYPE html>
             <html>
             <head>
-                <title>${pageTitle} - Print View</title>
+                <title>${escapeHtml(pageTitle)} - Print View</title>
                 <style>
                     body {
                         font-family: Arial, sans-serif;
@@ -637,16 +637,16 @@ const EventList = ({ widget = false, settings = {} }) => {
             </head>
             <body>
                 <div class="mayo-print-header">
-                    <h1>${pageTitle}</h1>
+                    <h1>${escapeHtml(pageTitle)}</h1>
                     <p>${__('Printed on', 'mayo-events-manager')} ${new Date().toLocaleString()}</p>
                 </div>
                 ${events.map(event => `
                     <div class="mayo-print-event">
-                        <h2 class="mayo-print-event-title">${event.title.rendered}</h2>
+                        <h2 class="mayo-print-event-title">${escapeHtml(event.title.rendered)}</h2>
                         <div class="mayo-print-event-meta">
-                            <p><strong>${__('Date:', 'mayo-events-manager')}</strong> ${event.meta.event_start_date}${event.meta.event_start_time ? ` ${__('at', 'mayo-events-manager')} ${event.meta.event_start_time}` : ''}</p>
-                            ${event.meta.event_type ? `<p><strong>${__('Type:', 'mayo-events-manager')}</strong> ${event.meta.event_type}</p>` : ''}
-                            ${event.meta.location_name ? `<p><strong>${__('Location:', 'mayo-events-manager')}</strong> ${event.meta.location_name}</p>` : ''}
+                            <p><strong>${__('Date:', 'mayo-events-manager')}</strong> ${escapeHtml(event.meta.event_start_date)}${event.meta.event_start_time ? ` ${__('at', 'mayo-events-manager')} ${escapeHtml(event.meta.event_start_time)}` : ''}</p>
+                            ${event.meta.event_type ? `<p><strong>${__('Type:', 'mayo-events-manager')}</strong> ${escapeHtml(event.meta.event_type)}</p>` : ''}
+                            ${event.meta.location_name ? `<p><strong>${__('Location:', 'mayo-events-manager')}</strong> ${escapeHtml(event.meta.location_name)}</p>` : ''}
                         </div>
                         <div class="mayo-print-event-description">
                             ${event.content.rendered}
@@ -654,10 +654,10 @@ const EventList = ({ widget = false, settings = {} }) => {
                         ${(event.categories.length > 0 || event.tags.length > 0) ? `
                             <div class="mayo-print-event-taxonomies">
                                 ${event.categories.map(cat => `
-                                    <span class="mayo-print-event-taxonomy mayo-print-event-category">${cat.name}</span>
+                                    <span class="mayo-print-event-taxonomy mayo-print-event-category">${escapeHtml(cat.name)}</span>
                                 `).join('')}
                                 ${event.tags.map(tag => `
-                                    <span class="mayo-print-event-taxonomy mayo-print-event-tag">${tag.name}</span>
+                                    <span class="mayo-print-event-taxonomy mayo-print-event-tag">${escapeHtml(tag.name)}</span>
                                 `).join('')}
                             </div>
                         ` : ''}

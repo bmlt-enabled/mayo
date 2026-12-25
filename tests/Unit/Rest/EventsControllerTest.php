@@ -1191,6 +1191,26 @@ class EventsControllerTest extends TestCase {
         $this->assertArrayHasKey('sources', $data);
     }
 
+    /** Remote sites may run an older Mayo, which sends entities or HTML. */
+    public function testExternalTitlesArePlainText(): void {
+        $_GET = ['source_ids' => 'external1'];
+        $this->mockGetOption(['mayo_external_sources' => [
+            ['id' => 'external1', 'url' => 'https://external.example.com', 'name' => 'External Site', 'enabled' => true],
+        ]]);
+        Functions\when('get_posts')->justReturn([]);
+        $this->mockWpRemoteGet([
+            'event-manager/v1/events' => ['code' => 200, 'body' => ['events' => [
+                ['id' => 1, 'title' => ['rendered' => 'Women&#8217;s <em>Day</em> &#038; BBQ'], 'meta' => ['event_start_date' => '2099-01-01']],
+                ['id' => 2, 'title' => 'A &amp; B', 'meta' => ['event_start_date' => '2099-01-02']],
+            ]]],
+            'settings' => ['code' => 200, 'body' => []],
+        ]);
+
+        $events = EventsController::get_events()->get_data()['events'];
+
+        $this->assertSame(["Women\u{2019}s Day & BBQ", 'A & B'], array_map(fn($event) => $event['title']['rendered'], $events));
+    }
+
     /**
      * Test get_events with event_type filter
      */
@@ -2760,5 +2780,93 @@ class EventsControllerTest extends TestCase {
 
         $this->assertInstanceOf(\WP_Error::class, $response);
         $this->assertEquals('no_event', $response->get_error_code());
+    }
+
+    /**
+     * Stored patterns that match few or no dates must still finish.
+     *
+     * @dataProvider degeneratePatterns
+     */
+    public function testRecurrenceAlwaysEnds(string $start, array $pattern, array $expectedFirst): void {
+        $post = $this->createMockPost(['ID' => 640, 'post_title' => 'Loop', 'post_type' => 'mayo_event']);
+        $this->mockGetPost($post);
+        $this->stubRecurringFormatters('Loop');
+        $this->setPostMeta(640, [
+            'event_start_date' => $start,
+            'event_end_date' => $start,
+            'skipped_occurrences' => []
+        ]);
+
+        $dates = $this->generatedRecurringDates($post, $pattern);
+
+        $this->assertSame($expectedFirst, array_slice($dates, 0, 2));
+    }
+
+    public function degeneratePatterns(): array {
+        $monthly = ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'date'];
+        return [
+            'day 99 falls back to the start day' => ['2027-03-10', ['monthlyDate' => 99] + $monthly, ['2027-04-10', '2027-05-10']],
+            'no day falls back to the start day' => ['2027-03-10', ['monthlyDate' => ''] + $monthly, ['2027-04-10', '2027-05-10']],
+            'the 31st, only ever in February' => ['2027-02-01', ['monthlyDate' => 31, 'interval' => 12] + $monthly, []],
+            'monthly without an anchor' => ['2027-03-10', ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'weekday'], []],
+            'interval 0' => ['2027-03-01', ['type' => 'daily', 'interval' => 0], ['2027-03-02', '2027-03-03']],
+            'weekdays that do not exist' => ['2027-03-01', ['type' => 'weekly', 'interval' => 1, 'weekdays' => [9]], ['2027-03-08', '2027-03-15']],
+            'huge interval' => ['2027-03-01', ['type' => 'daily', 'interval' => PHP_INT_MAX], ['2029-11-24', '2032-08-19']],
+        ];
+    }
+
+    public function testSubmittedShortcodesAndPatternsAreNeutralised(): void {
+        $this->mockWpRemoteGet(['GetServiceBodies' => ['code' => 200, 'body' => []]]);
+        $stored = null;
+        Functions\when('wp_insert_post')->alias(function ($data) use (&$stored) {
+            $stored = $data;
+            return 123;
+        });
+        $meta = [];
+        Functions\when('add_post_meta')->alias(function ($id, $key, $value) use (&$meta) {
+            $meta[$key] = $value;
+            return true;
+        });
+        $this->mockGetPost($this->createMockPost(['ID' => 123, 'post_title' => 'Picnic &lt;img src=x onerror=alert(1)&gt;']));
+        $this->mockGetTheTitle('Picnic &lt;img src=x onerror=alert(1)&gt;');
+        $this->mockHasPostThumbnail(false);
+        Functions\when('wp_get_post_terms')->justReturn([]);
+
+        $response = EventsController::submit_event($this->createRestRequest('POST', '/event-manager/v1/submit-event', [
+            'event_name' => 'Picnic', 'description' => 'see [gallery]', 'event_type' => 'Service',
+            'event_start_date' => '2027-03-01', 'event_end_date' => '2027-03-01', 'event_start_time' => '10:00',
+            'event_end_time' => '11:00', 'timezone' => 'UTC', 'service_body' => '0',
+            'email' => 'a@example.org', 'contact_name' => 'A',
+            'recurring_pattern' => '{"type":"monthly","interval":0,"monthlyType":"date","monthlyDate":99}',
+        ]));
+
+        $this->assertSame('see &#091;gallery]', $stored['post_content']);
+        $this->assertSame(['_mayo_submitted' => 1], $stored['meta_input']);
+        $this->assertSame(['type' => 'monthly', 'interval' => 1, 'endDate' => '', 'monthlyType' => 'date'], $meta['recurring_pattern']);
+        $this->assertSame('Picnic ', $response->get_data()['title']['rendered']);
+    }
+
+    public function testYearlyDatesEndForImpossibleYears(): void {
+        $dates = (new \ReflectionMethod(EventsController::class, 'yearly_occurrence_dates'));
+
+        $this->assertSame([], $dates->invoke(null, new \DateTime('-2000000000 years'), ['interval' => 1], null, 10));
+        $this->assertCount(10, $dates->invoke(null, new \DateTime('2024-02-29'), ['interval' => 3], null, 10));
+    }
+
+    public function testBadTimezoneDoesNotStopTheResponse(): void {
+        $this->assertFalse((new \ReflectionMethod(EventsController::class, 'occurrence_has_ended'))->invoke(
+            null, ['meta' => ['event_start_date' => '2099-01-01', 'timezone' => "UTC\0x"]], new \DateTime()
+        ));
+    }
+
+    public function testSubmittedUnreadableDatesAreRejected(): void {
+        Functions\expect('wp_insert_post')->never();
+
+        foreach (['event_start_date' => 'soon', 'event_end_date' => 'TBD', 'event_start_time' => 'x', 'event_end_time' => 'late'] as $field => $value) {
+            $response = EventsController::submit_event($this->createRestRequest('POST', '/event-manager/v1/submit-event', [
+                'event_name' => 'Picnic', $field => $value,
+            ]));
+            $this->assertSame('invalid_date', $response->get_error_code());
+        }
     }
 }

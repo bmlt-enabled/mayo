@@ -70,7 +70,7 @@ const EventModal = ({ event, timeFormat, onClose }) => {
                             <span className="mayo-event-date-error">{__('No Date Set', 'mayo-events-manager')}</span>
                         )}
                     </div>
-                    <h2 dangerouslySetInnerHTML={{ __html: event.title.rendered }} />
+                    <h2>{event.title.rendered}</h2>
                     {event.meta.event_type && (
                         <span className="mayo-event-modal-type">{event.meta.event_type}</span>
                     )}

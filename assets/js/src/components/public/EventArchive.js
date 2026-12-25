@@ -68,7 +68,7 @@ const EventArchive = () => {
 
                                     <div className="mayo-archive-event-details">
                                         <h2 className="mayo-archive-event-title">
-                                            <a href={getEventLink(event)} dangerouslySetInnerHTML={{ __html: event.title.rendered }} />
+                                            <a href={getEventLink(event)}>{event.title.rendered}</a>
                                         </h2>
 
                                         <div className="mayo-archive-event-meta">
