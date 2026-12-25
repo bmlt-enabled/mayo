@@ -17,7 +17,7 @@
     "@wordpress/editor": "^14.18.0",
     "@wordpress/i18n": "^6.0.0",
     "@wordpress/plugins": "^7.18.0",
-    "@wordpress/scripts": "^31.0.0",
+    "@wordpress/scripts": "^38.0.1",
     "bmlt-root-server-client": "^1.2.5",
     "react": "^18.0.0",
     "react-dom": "^18.0.0"
