@@ -10,5 +10,11 @@
     },
     "patch": {
         "automerge": false
+    },
+    "lockFileMaintenance": {
+        "enabled": true,
+        "schedule": [
+            "before 9am on monday"
+        ]
     }
 }
