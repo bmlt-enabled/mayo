@@ -34,6 +34,7 @@ require_once __DIR__ . '/includes/Rest.php';
 require_once __DIR__ . '/includes/CalendarFeed.php';
 require_once __DIR__ . '/includes/RssFeed.php';
 require_once __DIR__ . '/includes/Announcement.php';
+require_once __DIR__ . '/includes/Locations.php';
 require_once __DIR__ . '/includes/Subscriber.php';
 require_once __DIR__ . '/includes/Widgets/AnnouncementWidget.php';
 
@@ -42,6 +43,7 @@ use BmltEnabled\Mayo\Subscriber;
 use BmltEnabled\Mayo\Frontend;
 use BmltEnabled\Mayo\Rest;
 use BmltEnabled\Mayo\Announcement;
+use BmltEnabled\Mayo\Locations;
 use BmltEnabled\Mayo\Widgets\AnnouncementWidget;
 
 // Initialize components
@@ -57,6 +59,7 @@ add_action(
         Frontend::init();
         Rest::init();
         Announcement::init();
+        Locations::init();
     }
 );
 
