@@ -9,7 +9,7 @@ See [readme.txt](readme.txt) for full plugin documentation.
 ## Development
 
 ### Requirements
-- PHP 8.2+
+- PHP 8.3+
 - Node.js
 - Composer
 

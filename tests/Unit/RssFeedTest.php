@@ -674,7 +674,6 @@ class RssFeedTest extends TestCase {
     private function getPrivateMethod(string $methodName): \ReflectionMethod {
         $reflection = new ReflectionClass(RssFeed::class);
         $method = $reflection->getMethod($methodName);
-        $method->setAccessible(true);
         return $method;
     }
 

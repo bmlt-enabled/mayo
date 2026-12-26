@@ -11,7 +11,7 @@
  * Author URI: https://bmlt.app
  * Text Domain: mayo-events-manager
  * Domain Path: /languages
- * php version 8.2
+ * php version 8.3
  *
  * @category WordPress_Plugin
  * @package  MayoEventsManager

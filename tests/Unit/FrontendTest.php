@@ -341,7 +341,6 @@ class FrontendTest extends TestCase {
         $wp_registered_sidebars = [];
 
         $method = new \ReflectionMethod(Frontend::class, 'is_shortcode_present_in_widgets');
-        $method->setAccessible(true);
 
         $result = $method->invoke(null, 'mayo_event_list');
 
@@ -358,7 +357,6 @@ class FrontendTest extends TestCase {
         Functions\when('is_active_sidebar')->justReturn(false);
 
         $method = new \ReflectionMethod(Frontend::class, 'is_shortcode_present_in_widgets');
-        $method->setAccessible(true);
 
         $result = $method->invoke(null, 'mayo_event_list');
 
@@ -391,7 +389,6 @@ class FrontendTest extends TestCase {
         Functions\when('has_shortcode')->justReturn(true);
 
         $method = new \ReflectionMethod(Frontend::class, 'is_shortcode_present_in_widgets');
-        $method->setAccessible(true);
 
         $result = $method->invoke(null, 'mayo_event_list');
 
@@ -424,7 +421,6 @@ class FrontendTest extends TestCase {
         Functions\when('has_shortcode')->justReturn(false);
 
         $method = new \ReflectionMethod(Frontend::class, 'is_shortcode_present_in_widgets');
-        $method->setAccessible(true);
 
         $result = $method->invoke(null, 'mayo_event_list');
 

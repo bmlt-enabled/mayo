@@ -1946,7 +1946,6 @@ class EventsControllerTest extends TestCase {
      */
     private function generatedRecurringDates(\WP_Post $post, array $pattern): array {
         $method = new \ReflectionMethod(EventsController::class, 'generate_recurring_events');
-        $method->setAccessible(true);
         $events = $method->invoke(null, $post, $pattern);
 
         return array_map(function ($event) {
@@ -2379,7 +2378,6 @@ class EventsControllerTest extends TestCase {
      */
     private function effectiveSourceFilter(array $source, string $key): string {
         $method = new \ReflectionMethod(EventsController::class, 'effective_source_filter');
-        $method->setAccessible(true);
         return $method->invoke(null, $source, $key);
     }
 
@@ -2420,7 +2418,6 @@ class EventsControllerTest extends TestCase {
      */
     private function eventMatchesEventType(string $eventType, string $filter): bool {
         $method = new \ReflectionMethod(EventsController::class, 'event_matches_event_type_filter');
-        $method->setAccessible(true);
         return $method->invoke(null, $eventType, $filter);
     }
 
@@ -2477,7 +2474,6 @@ class EventsControllerTest extends TestCase {
      */
     private function eventMatchesServiceBody(string $eventServiceBody, string $filter): bool {
         $method = new \ReflectionMethod(EventsController::class, 'event_matches_service_body_filter');
-        $method->setAccessible(true);
         return $method->invoke(null, $eventServiceBody, $filter);
     }
 
