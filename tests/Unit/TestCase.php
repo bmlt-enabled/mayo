@@ -75,10 +75,10 @@ abstract class TestCase extends PHPUnitTestCase {
         // Sanitization functions - pass through for testing
         Functions\stubs([
             'sanitize_text_field' => function($str) {
-                return trim(strip_tags($str));
+                return trim(strip_tags($str ?? ''));
             },
             'sanitize_textarea_field' => function($str) {
-                return trim(strip_tags($str));
+                return trim(strip_tags($str ?? ''));
             },
             'sanitize_email' => function($email) {
                 return filter_var($email, FILTER_SANITIZE_EMAIL);

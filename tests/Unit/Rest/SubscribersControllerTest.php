@@ -660,7 +660,6 @@ class SubscribersControllerTest extends TestCase {
         // Simulate JSON body
         $reflectionClass = new \ReflectionClass($request);
         $property = $reflectionClass->getProperty('body_params');
-        $property->setAccessible(true);
         $property->setValue($request, ['categories' => [1], 'tags' => [], 'service_body' => null]);
 
         // Need to mock get_json_params
@@ -688,7 +687,6 @@ class SubscribersControllerTest extends TestCase {
 
         $reflectionClass = new \ReflectionClass($request);
         $property = $reflectionClass->getProperty('body_params');
-        $property->setAccessible(true);
         $property->setValue($request, ['status' => 'active']);
 
         $response = SubscribersController::admin_update_subscriber($request);
@@ -714,7 +712,6 @@ class SubscribersControllerTest extends TestCase {
 
         $reflectionClass = new \ReflectionClass($request);
         $property = $reflectionClass->getProperty('body_params');
-        $property->setAccessible(true);
         $property->setValue($request, ['preferences' => ['categories' => [1, 2]]]);
 
         $response = SubscribersController::admin_update_subscriber($request);
@@ -739,7 +736,6 @@ class SubscribersControllerTest extends TestCase {
 
         $reflectionClass = new \ReflectionClass($request);
         $property = $reflectionClass->getProperty('body_params');
-        $property->setAccessible(true);
         $property->setValue($request, ['status' => 'invalid_status']);
 
         $response = SubscribersController::admin_update_subscriber($request);

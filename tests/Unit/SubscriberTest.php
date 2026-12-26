@@ -1720,7 +1720,6 @@ class SubscriberTest extends TestCase {
     private function getPrivateMethod(string $methodName): \ReflectionMethod {
         $reflection = new ReflectionClass(Subscriber::class);
         $method = $reflection->getMethod($methodName);
-        $method->setAccessible(true);
         return $method;
     }
 

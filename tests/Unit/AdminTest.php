@@ -307,7 +307,6 @@ class AdminTest extends TestCase {
     public function testRenderCustomColumnsOutputsServiceBodyFallback(): void {
         // Reset static cache from prior tests
         $ref = new \ReflectionProperty(Admin::class, 'service_body_map');
-        $ref->setAccessible(true);
         $ref->setValue(null, null);
 
         $this->setPostMeta(402, [
@@ -621,7 +620,6 @@ class AdminTest extends TestCase {
     public function testRenderCustomColumnsOutputsServiceBodyFromBmlt(): void {
         // Reset static cache from prior tests
         $ref = new \ReflectionProperty(Admin::class, 'service_body_map');
-        $ref->setAccessible(true);
         $ref->setValue(null, null);
 
         $this->setPostMeta(412, [
@@ -1084,7 +1082,6 @@ class AdminTest extends TestCase {
     public function testRenderCustomColumnsServiceBodyWithBmltError(): void {
         // Reset static cache from prior tests
         $ref = new \ReflectionProperty(Admin::class, 'service_body_map');
-        $ref->setAccessible(true);
         $ref->setValue(null, null);
 
         $this->setPostMeta(422, [

@@ -5,13 +5,14 @@
  * Description: A plugin for managing and displaying events.
  * Version: 1.9.15
  * Requires at least: 6.7
+ * Requires PHP: 8.3
  * Tested up to: 7.0
  * Author: bmlt-enabled
  * License: GPLv2 or later
  * Author URI: https://bmlt.app
  * Text Domain: mayo-events-manager
  * Domain Path: /languages
- * php version 8.2
+ * php version 8.3
  *
  * @category WordPress_Plugin
  * @package  MayoEventsManager

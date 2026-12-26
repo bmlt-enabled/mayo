@@ -2,7 +2,7 @@
 
 Contributors: bmltenabled, radius314
 Tags: events, bmlt, narcotics anonymous, na
-Requires PHP: 8.2
+Requires PHP: 8.3
 Requires at least: 6.7
 Tested up to: 7.0
 Stable tag: 1.9.15
@@ -186,6 +186,9 @@ This project is licensed under the GPL v2 or later.
    - Manage submitted events from the WordPress admin dashboard, where you can approve, edit, or delete events.
 
 == Changelog ==
+
+= 1.9.16 =
+* Changed: the plugin now requires PHP 8.3 or newer. Sites on an older PHP version stay on their current plugin version until PHP is upgraded. [#393]
 
 = 1.9.15 =
 * Security: the submitter's name, email and phone number on an event are now only shown to users who can edit that event. That covers WordPress REST API responses, blocks bound to those fields, and copying an event, which now needs permission to edit the original.
