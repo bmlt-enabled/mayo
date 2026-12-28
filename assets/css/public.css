@@ -965,24 +965,22 @@
 }
 
 /* Narrow screens and touch devices have no room or no hover to show a cut-off
-   title, so single-day titles wrap onto a second line. [#352] */
+   title, so single-day titles get up to two lines of their own below the time.
+   Multi-day bars stay on one line so they align across day cells. [#352] */
 @media (max-width: 768px), (hover: none) {
-    .mayo-calendar-event {
+    .mayo-calendar-event:not(.mayo-calendar-span) .event-time {
+        display: block;
+        margin-right: 0;
+    }
+
+    .mayo-calendar-event:not(.mayo-calendar-span) .event-title {
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         line-clamp: 2;
+        overflow: hidden;
         white-space: normal;
         overflow-wrap: anywhere;
-    }
-
-    /* Multi-day bars stay on one line so they align across day cells. */
-    .mayo-calendar-event.mayo-calendar-span {
-        display: block;
-        -webkit-line-clamp: unset;
-        line-clamp: unset;
-        white-space: nowrap;
-        overflow-wrap: normal;
     }
 }
 
