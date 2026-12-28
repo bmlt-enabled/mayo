@@ -44,6 +44,10 @@ jobs:
           extensions: xdebug
           coverage: xdebug
 
+      # Ubuntu 26.04 ships old timezone names such as US/Eastern separately.
+      - name: Install legacy timezone names
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tzdata-legacy
+
       - name: Get composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
@@ -108,6 +112,10 @@ jobs:
           php-version: '8.3'
           extensions: xdebug
           coverage: xdebug
+
+      # Ubuntu 26.04 ships old timezone names such as US/Eastern separately.
+      - name: Install legacy timezone names
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tzdata-legacy
 
       - name: Get composer cache directory
         id: composer-cache
