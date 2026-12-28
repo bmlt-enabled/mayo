@@ -8,7 +8,7 @@ on:
 
 jobs:
   lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out code 🛒
         uses: actions/checkout@v7
@@ -28,7 +28,7 @@ jobs:
         run: make lint
 
   phpunit:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +43,10 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: xdebug
           coverage: xdebug
+
+      # Ubuntu 26.04 ships old timezone names such as US/Eastern separately.
+      - name: Install legacy timezone names
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tzdata-legacy
 
       - name: Get composer cache directory
         id: composer-cache
@@ -64,7 +68,7 @@ jobs:
   # The repository ruleset requires a check named exactly "test". Matrix jobs
   # report as "phpunit (8.3)" and so on, so this job sums them up under that name.
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [ phpunit ]
     if: always()
     steps:
@@ -76,7 +80,7 @@ jobs:
           [ "$RESULT" = "success" ]
 
   js:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out code 🛒
         uses: actions/checkout@v7
@@ -96,7 +100,7 @@ jobs:
         run: npm run build
 
   coverage:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Check out code 🛒
@@ -108,6 +112,10 @@ jobs:
           php-version: '8.3'
           extensions: xdebug
           coverage: xdebug
+
+      # Ubuntu 26.04 ships old timezone names such as US/Eastern separately.
+      - name: Install legacy timezone names
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tzdata-legacy
 
       - name: Get composer cache directory
         id: composer-cache
