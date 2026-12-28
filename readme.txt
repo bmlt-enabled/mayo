@@ -189,6 +189,7 @@ This project is licensed under the GPL v2 or later.
 
 = 1.9.16 =
 * Changed: the plugin now requires PHP 8.3 or newer. Sites on an older PHP version stay on their current plugin version until PHP is upgraded. [#393]
+* Fixed calendar event titles being cut off after one line on phones and tablets. On narrow screens and touch devices, single-day event titles now wrap onto a second line. Multi-day bars stay on a single line. [#352]
 
 = 1.9.15 =
 * Security: the submitter's name, email and phone number on an event are now only shown to users who can edit that event. That covers WordPress REST API responses, blocks bound to those fields, and copying an event, which now needs permission to edit the original.
@@ -211,7 +212,6 @@ This project is licensed under the GPL v2 or later.
 = 1.9.12 =
 * Fixed bots being able to create pending events and announcements (and trigger admin notification emails) by posting straight to the submit endpoints without loading the form. The public Submit Event and Submit Announcement forms now carry a hidden honeypot field and a signed, single-use form token that must be a few seconds old, and each IP address is limited to 10 submissions per hour. The checks work on cached pages and for logged-out visitors, and logged-in users who can edit posts skip them. Developers can tune or extend the checks with the `mayo_submission_rate_limit`, `mayo_submission_rate_window`, `mayo_submission_min_fill_seconds`, `mayo_submission_token_ttl`, `mayo_submission_client_ip`, `mayo_validate_submission` and `mayo_submission_guard_enabled` filters. [#364]
 * Fixed recurring event pages showing the series start date (which may be in the past). Opening an event from a list card, widget, archive or the calendar now shows the occurrence you clicked, and a direct link shows the next upcoming occurrence, skipping skipped dates, keeping multi-day spans and stopping at the recurrence end date. Thanks to @brisennett for the original fix. [#351]
-* Fixed calendar event titles being cut off after one line on tablets and phones. Single-day event titles now wrap onto a second line at tablet widths and below, so more of the title is readable without hover. Multi-day bars stay on a single line. [#352]
 
 = 1.9.11 =
 * Fixed Preview showing "Failed to load event details" for Pending Review and Draft events. Administrators and Editors who can edit an event can now preview it before it is published; visitors still cannot see unpublished events. [#359]
