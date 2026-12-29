@@ -506,7 +506,9 @@ const EventBlockEditorSidebar = () => {
                     <LocationPicker
                         postId={postId}
                         meta={meta}
-                        onChange={(updates) => editPost({ meta: { ...meta, ...updates } })}
+                        // Only the changed keys: the editor merges them, so a late reply
+                        // from "Save as location" cannot put old values back.
+                        onChange={(updates) => editPost({ meta: updates })}
                     />
                     <TextControl
                         label={__('Location Name', 'mayo-events-manager')}

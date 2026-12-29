@@ -10,7 +10,7 @@ jest.mock('@wordpress/components', () => ({
     ),
     Button: ({ children, onClick }) => <button onClick={onClick}>{children}</button>,
     Notice: ({ children }) => <div>{children}</div>,
-}));
+}), { virtual: true }); // Provided by WordPress, not installed.
 
 describe('LocationPicker', () => {
     const church = { id: 10, name: "St. Mary's Church", address: '245 Maple Street', details: 'Side door' };
