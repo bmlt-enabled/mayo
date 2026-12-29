@@ -189,6 +189,7 @@ This project is licensed under the GPL v2 or later.
 
 = 1.9.16 =
 * Changed: the plugin now requires PHP 8.3 or newer. Sites on an older PHP version stay on their current plugin version until PHP is upgraded. [#393]
+* Fixed calendar event titles being cut off after one line on phones and tablets. On narrow screens and touch devices, single-day event titles now wrap onto a second line. Multi-day bars stay on a single line. [#352]
 
 = 1.9.15 =
 * Security: the submitter's name, email and phone number on an event are now only shown to users who can edit that event. That covers WordPress REST API responses, blocks bound to those fields, and copying an event, which now needs permission to edit the original.
