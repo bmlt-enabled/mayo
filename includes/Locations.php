@@ -32,6 +32,8 @@ class Locations {
         // Meta boxes
         add_action('add_meta_boxes', [__CLASS__, 'add_meta_boxes']);
         add_action('save_post_' . self::POST_TYPE, [__CLASS__, 'save_location'], 10, 2);
+        // Quick Edit can rename a location without asking about linked events
+        add_filter('post_row_actions', [__CLASS__, 'remove_quick_edit'], 10, 2);
 
         // Picker in the event's block editor sidebar
         add_action('init', [__CLASS__, 'register_link_meta']);
@@ -179,12 +181,20 @@ class Locations {
         if ($address === '') {
             return 0;
         }
+        $address = self::single_line($address);
         foreach (self::get_locations() as $location) {
-            if (strcasecmp(trim((string) get_post_meta($location->ID, self::ADDRESS_META, true)), $address) === 0) {
+            if (strcasecmp(self::single_line(get_post_meta($location->ID, self::ADDRESS_META, true)), $address) === 0) {
                 return (int) $location->ID;
             }
         }
         return 0;
+    }
+
+    /**
+     * An address on one line, as events store it. Saved locations may use several.
+     */
+    private static function single_line($address) {
+        return trim(preg_replace('/\s+/', ' ', (string) $address));
     }
 
     /* ------------------------------------------------------------------
@@ -195,12 +205,13 @@ class Locations {
      * IDs of the events linked to a saved location.
      *
      * @param int $location_id Location ID.
+     * @param string|string[] $post_status Statuses to include. 'any' leaves out the Trash.
      * @return int[]
      */
-    public static function get_linked_event_ids($location_id) {
+    public static function get_linked_event_ids($location_id, $post_status = 'any') {
         return get_posts([
             'post_type' => 'mayo_event',
-            'post_status' => 'any',
+            'post_status' => $post_status,
             'numberposts' => -1,
             'fields' => 'ids',
             'meta_key' => self::LINK_META,
@@ -235,9 +246,10 @@ class Locations {
      * @param int $location_id Location ID.
      */
     public static function copy_to_event($event_id, $location_id) {
-        update_post_meta($event_id, 'location_name', self::get_name($location_id));
-        update_post_meta($event_id, 'location_address', get_post_meta($location_id, self::ADDRESS_META, true));
-        update_post_meta($event_id, 'location_details', get_post_meta($location_id, self::DETAILS_META, true));
+        // update_post_meta() unslashes, so slash first to keep backslashes.
+        update_post_meta($event_id, 'location_name', wp_slash(self::get_name($location_id)));
+        update_post_meta($event_id, 'location_address', wp_slash(get_post_meta($location_id, self::ADDRESS_META, true)));
+        update_post_meta($event_id, 'location_details', wp_slash(get_post_meta($location_id, self::DETAILS_META, true)));
     }
 
     /**
@@ -274,7 +286,8 @@ class Locations {
         if (get_post_type($post_id) !== self::POST_TYPE) {
             return;
         }
-        foreach (self::get_linked_event_ids($post_id) as $event_id) {
+        // Every status, so an event restored from the Trash is not left with a dead link.
+        foreach (self::get_linked_event_ids($post_id, array_values(get_post_stati())) as $event_id) {
             delete_post_meta($event_id, self::LINK_META);
         }
     }
@@ -336,6 +349,20 @@ class Locations {
         }
     }
 
+    /**
+     * Locations are renamed on their edit screen, where linked events can be updated.
+     *
+     * @param array $actions Row actions.
+     * @param \WP_Post $post The row's post.
+     * @return array
+     */
+    public static function remove_quick_edit($actions, $post) {
+        if ($post->post_type === self::POST_TYPE) {
+            unset($actions['inline hide-if-no-js']);
+        }
+        return $actions;
+    }
+
     public static function add_meta_boxes() {
         add_meta_box(
             'mayo_location_fields',
@@ -389,9 +416,10 @@ class Locations {
             return;
         }
         ?>
-        <p><strong><?php echo esc_html__('If you change this location, update:', 'mayo-events-manager'); ?></strong></p>
+        <p><strong><?php echo esc_html__('Update linked events:', 'mayo-events-manager'); ?></strong></p>
+        <p class="description"><?php echo esc_html__('If you change this location and choose nothing, upcoming and recurring events are updated. Choose an option to update events even without a change.', 'mayo-events-manager'); ?></p>
         <p>
-            <label><input type="radio" name="mayo_location_scope" value="upcoming" checked>
+            <label><input type="radio" name="mayo_location_scope" value="upcoming">
                 <?php echo esc_html__('Upcoming and recurring events only', 'mayo-events-manager'); ?></label><br>
             <span class="description"><?php echo esc_html__('Past events keep the venue they used.', 'mayo-events-manager'); ?></span><br>
             <label><input type="radio" name="mayo_location_scope" value="all">
@@ -416,7 +444,7 @@ class Locations {
      * ---------------------------------------------------------------- */
 
     /**
-     * Save a location's fields and, if it was edited, update linked events as chosen.
+     * Save a location's fields, then update linked events: as chosen, or the upcoming ones if it was edited.
      */
     public static function save_location($post_id, $post = null) {
         if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
@@ -434,17 +462,16 @@ class Locations {
 
         $address = sanitize_textarea_field(wp_unslash($_POST['mayo_location_address'] ?? ''));
         $details = sanitize_textarea_field(wp_unslash($_POST['mayo_location_details'] ?? ''));
-        update_post_meta($post_id, self::ADDRESS_META, $address);
-        update_post_meta($post_id, self::DETAILS_META, $details);
+        update_post_meta($post_id, self::ADDRESS_META, wp_slash($address));
+        update_post_meta($post_id, self::DETAILS_META, wp_slash($details));
 
-        // Only offer the update to events when the location actually changed.
-        $before = sanitize_text_field(wp_unslash($_POST['mayo_location_hash'] ?? ''));
-        if ($before === self::content_hash(self::get_name($post_id), $address, $details)) {
-            return;
-        }
-
-        $scope = sanitize_key(wp_unslash($_POST['mayo_location_scope'] ?? 'upcoming'));
+        $scope = sanitize_key(wp_unslash($_POST['mayo_location_scope'] ?? ''));
         if (!in_array($scope, ['upcoming', 'all', 'none'], true)) {
+            // Nothing chosen: only update events when the location actually changed.
+            $before = sanitize_text_field(wp_unslash($_POST['mayo_location_hash'] ?? ''));
+            if ($before === self::content_hash(self::get_name($post_id), $address, $details)) {
+                return;
+            }
             $scope = 'upcoming';
         }
         self::sync_to_events($post_id, $scope);

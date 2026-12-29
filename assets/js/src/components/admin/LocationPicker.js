@@ -22,7 +22,9 @@ const LocationPicker = ({ postId, meta, onChange }) => {
 
     if (!data) return null;
 
-    const selected = Number(meta._mayo_location_id) || 0;
+    // A link to a location that is not in the list (in the Trash, say) counts as no link.
+    const linked = Number(meta._mayo_location_id) || 0;
+    const selected = locations.some((item) => item.id === linked) ? linked : 0;
     const name = meta.location_name || '';
     const address = meta.location_address || '';
     const hasVenue = name.trim() !== '' || address.trim() !== '';

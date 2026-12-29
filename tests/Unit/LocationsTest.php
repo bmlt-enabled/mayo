@@ -37,6 +37,7 @@ class LocationsTest extends TestCase {
             unset($this->postMeta[$id][$key]);
             return true;
         });
+        Functions\when('get_post_stati')->justReturn(['publish' => 'publish', 'draft' => 'draft', 'trash' => 'trash']);
         Functions\when('get_posts')->alias(function ($args) {
             return $this->queryPosts($args);
         });
@@ -57,6 +58,11 @@ class LocationsTest extends TestCase {
         $out = [];
         foreach ($this->posts as $id => $post) {
             if ($post['type'] !== $args['post_type']) {
+                continue;
+            }
+            // Like core, 'any' leaves out the Trash.
+            $status = $args['post_status'] ?? 'publish';
+            if ($status === 'any' ? $post['status'] === 'trash' : !in_array($post['status'], (array) $status, true)) {
                 continue;
             }
             if (isset($args['meta_key']) && (int) ($this->postMeta[$id][$args['meta_key']] ?? 0) !== (int) $args['meta_value']) {
@@ -306,24 +312,149 @@ class LocationsTest extends TestCase {
         $this->assertSame('Old', $this->postMeta[21]['location_name']);
     }
 
-    public function testSavingUnchangedLocationDoesNotOverwriteEvents(): void {
+    public function testSavingUnchangedLocationWithNoChoiceDoesNotOverwriteEvents(): void {
         $this->seedLinkedEvents();
         $hash = md5(json_encode(['Grace Church', '1 New Street', '']));
-        $this->postLocationEdit('all', '1 New Street', $hash);
+        $this->postLocationEdit('', '1 New Street', $hash);
 
         Locations::save_location(10);
 
         $this->assertSame('Old', $this->postMeta[21]['location_name']);
     }
 
+    public function testChoosingAScopeUpdatesEventsEvenWithoutAChange(): void {
+        $this->seedLinkedEvents();
+        $hash = md5(json_encode(['Grace Church', '1 New Street', '']));
+        $this->postLocationEdit('all', '1 New Street', $hash);
+
+        Locations::save_location(10);
+
+        $this->assertSame('Grace Church', $this->postMeta[21]['location_name']);
+    }
+
+    public function testChangedLocationWithNoChoiceUpdatesUpcomingEventsOnly(): void {
+        $this->seedLinkedEvents();
+        $this->postLocationEdit('', '1 New Street', 'stale-hash');
+
+        Locations::save_location(10);
+
+        $this->assertSame('Grace Church', $this->postMeta[21]['location_name']);
+        $this->assertSame('Old', $this->postMeta[20]['location_name']);
+    }
+
     public function testUnchangedLocationWithApostropheAndLineBreaksDoesNotSync(): void {
         $this->seedLinkedEvents();
         $this->posts[10]['title'] = "St. Mary's";
-        $this->postLocationEdit('all', "1 New Street\r\nSuite 2", md5(json_encode(["St. Mary's", "1 New Street\nSuite 2", ''])));
+        $this->postLocationEdit('', "1 New Street\r\nSuite 2", md5(json_encode(["St. Mary's", "1 New Street\nSuite 2", ''])));
 
         Locations::save_location(10);
 
         $this->assertSame('Old', $this->postMeta[21]['location_name']);
+    }
+
+    public function testQuickEditIsRemovedForLocationsOnly(): void {
+        $actions = ['edit' => 'e', 'inline hide-if-no-js' => 'q'];
+        $location = new \WP_Post((object) ['post_type' => 'mayo_location']);
+        $event = new \WP_Post((object) ['post_type' => 'mayo_event']);
+
+        $this->assertSame(['edit' => 'e'], Locations::remove_quick_edit($actions, $location));
+        $this->assertSame($actions, Locations::remove_quick_edit($actions, $event));
+    }
+
+    public function testDeleteAlsoUnlinksTrashedEvents(): void {
+        $this->addLocation(10, 'Grace Church', '1 Main Street');
+        $this->addEvent(20, ['_mayo_location_id' => 10]);
+        $this->posts[20]['status'] = 'trash';
+
+        Locations::handle_location_deleted(10);
+
+        $this->assertArrayNotHasKey('_mayo_location_id', $this->postMeta[20]);
+    }
+
+    public function testCopyKeepsBackslashes(): void {
+        $this->addLocation(10, 'Grace Church', '1 Main Street', 'Door A\\B');
+        $this->addEvent(20, []);
+        Functions\when('wp_slash')->alias('addslashes');
+        Functions\when('update_post_meta')->alias(function ($id, $key, $value) {
+            $this->postMeta[$id][$key] = stripslashes($value);
+            return true;
+        });
+
+        Locations::copy_to_event(20, 10);
+
+        $this->assertSame('Door A\\B', $this->postMeta[20]['location_details']);
+    }
+
+    public function testMultiLineSavedAddressMatchesTheEventsSingleLine(): void {
+        $this->addLocation(10, 'Grace Church', "1 Main Street\r\nSpringfield");
+
+        $this->assertSame(10, Locations::find_by_address('1 Main Street Springfield'));
+    }
+
+    /**
+     * Run the "Save as location" handler. wp_send_json_*() ends the request, so the mocks throw.
+     *
+     * @return array{ok:bool,data:array,status:int|null}
+     */
+    private function saveAsLocation(string $post_type, array $denied = []): array {
+        $this->addEvent(20, []);
+        $this->posts[20]['type'] = $post_type;
+        $_POST = ['event' => '20', 'name' => 'Grace Church', 'address' => '1 Main Street', 'details' => ''];
+        Functions\when('check_ajax_referer')->justReturn(1);
+        Functions\when('current_user_can')->alias(function ($cap) use ($denied) {
+            return !in_array($cap, $denied, true);
+        });
+        $response = null;
+        Functions\when('wp_send_json_error')->alias(function ($data, $status = null) use (&$response) {
+            $response = ['ok' => false, 'data' => $data, 'status' => $status];
+            throw new \RuntimeException('sent');
+        });
+        Functions\when('wp_send_json_success')->alias(function ($data) use (&$response) {
+            $response = ['ok' => true, 'data' => $data, 'status' => null];
+        });
+        Functions\when('wp_insert_post')->alias(function ($post) {
+            $this->posts[30] = ['type' => $post['post_type'], 'title' => $post['post_title'], 'status' => $post['post_status']];
+            return 30;
+        });
+        try {
+            Locations::handle_save_as_location();
+        } catch (\RuntimeException $sent) {
+            // The refusal ended the request.
+        }
+        $_POST = [];
+        return $response;
+    }
+
+    public function testSaveAsLocationRefusesOtherPostTypes(): void {
+        $response = $this->saveAsLocation('post');
+
+        $this->assertSame(403, $response['status']);
+        $this->assertArrayNotHasKey(30, $this->posts);
+    }
+
+    public function testSaveAsLocationRefusesWithoutEditPost(): void {
+        $response = $this->saveAsLocation('mayo_event', ['edit_post']);
+
+        $this->assertSame(403, $response['status']);
+        $this->assertArrayNotHasKey(30, $this->posts);
+    }
+
+    public function testSaveAsLocationRefusesWithoutEditPosts(): void {
+        $response = $this->saveAsLocation('mayo_event', ['edit_posts']);
+
+        $this->assertSame(403, $response['status']);
+        $this->assertArrayNotHasKey(30, $this->posts);
+    }
+
+    public function testSaveAsLocationReturnsTheNewLocation(): void {
+        $response = $this->saveAsLocation('mayo_event');
+
+        $this->assertTrue($response['ok']);
+        $this->assertFalse($response['data']['existing']);
+        $this->assertSame(
+            ['id' => 30, 'name' => 'Grace Church', 'address' => '1 Main Street', 'details' => ''],
+            $response['data']['location']
+        );
     }
 
     public function testSaveLocationRequiresNonce(): void {

@@ -82,4 +82,14 @@ describe('LocationPicker', () => {
         expect(body.get('name')).toBe('New Hall');
         expect(body.get('event')).toBe('1');
     });
+
+    it('treats a link to a missing location as no link', async () => {
+        const onChange = jest.fn();
+        const meta = { _mayo_location_id: 99, location_address: '245 Maple Street' };
+        await mount(<LocationPicker postId={1} meta={meta} onChange={onChange} />);
+
+        expect(container.querySelector('select').value).toBe('0');
+        const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
+        expect(labels).toEqual(['Use this', 'Save as location']);
+    });
 });
