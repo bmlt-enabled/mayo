@@ -14,6 +14,7 @@ import { __ } from '@wordpress/i18n';
 import { useEventProvider } from '../providers/EventProvider';
 import { useState, useEffect } from '@wordpress/element';
 import { getTimezoneOptions, getUserTimezone } from '../../timezones';
+import LocationPicker from './LocationPicker';
 import { apiFetch, getInitialMonthlyDate, getInitialWeekdayPattern, parseLocalDate } from '../../util';
 
 const EventBlockEditorSidebar = () => {
@@ -502,6 +503,13 @@ const EventBlockEditorSidebar = () => {
                     title={__('Location Details', 'mayo-events-manager')}
                     initialOpen={true}
                 >
+                    <LocationPicker
+                        postId={postId}
+                        meta={meta}
+                        // Only the changed keys: the editor merges them, so a late reply
+                        // from "Save as location" cannot put old values back.
+                        onChange={(updates) => editPost({ meta: updates })}
+                    />
                     <TextControl
                         label={__('Location Name', 'mayo-events-manager')}
                         value={meta.location_name}
