@@ -27,6 +27,9 @@ jobs:
         id: php-codesniffer
         run: make lint
 
+      - name: Check translation template is up to date 🌐
+        run: make pot-check
+
   phpunit:
     runs-on: ubuntu-26.04
     strategy:

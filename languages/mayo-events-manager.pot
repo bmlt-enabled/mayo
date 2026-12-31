@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Mayo Events Manager\n"
 "Report-Msgid-Bugs-To: https://github.com/bmlt-enabled/mayo/issues\n"
-"POT-Creation-Date: 2026-12-25 20:46+0000\n"
+"POT-Creation-Date: 2026-12-31 04:51+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -50,7 +50,7 @@ msgstr ""
 msgid "(every %d years)"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:215
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:216
 #: assets/js/src/components/admin/AnnouncementEditor.js:918
 msgid "-- No timezone set --"
 msgstr ""
@@ -90,13 +90,13 @@ msgstr ""
 
 #: includes/Announcement.php:303
 #: includes/Announcement.php:392
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:598
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:606
 #: assets/js/src/components/admin/Subscribers.js:65
 #: assets/js/src/components/admin/Subscribers.js:346
 msgid "Active"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:165
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:166
 #: assets/js/src/components/admin/Settings.js:563
 #: assets/js/src/components/public/EventForm.js:573
 msgid "Activity"
@@ -125,11 +125,16 @@ msgstr ""
 msgid "Add New External Source"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:457
+#: includes/Locations.php:57
+#: includes/Locations.php:58
+msgid "Add New Location"
+msgstr ""
+
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:458
 msgid "Add Skip"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:477
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:478
 msgid "Add Skipped Date"
 msgstr ""
 
@@ -141,7 +146,9 @@ msgstr ""
 msgid "Additional details about the location (e.g., parking, entrance info)"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:514
+#: includes/Locations.php:339
+#: includes/Locations.php:401
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:522
 #: assets/js/src/components/public/EventForm.js:965
 msgid "Address"
 msgstr ""
@@ -150,7 +157,7 @@ msgstr ""
 msgid "Address:"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:392
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:393
 msgid "After"
 msgstr ""
 
@@ -167,8 +174,12 @@ msgstr ""
 msgid "All announcements"
 msgstr ""
 
-#: includes/Admin.php:926
+#: includes/Admin.php:927
 msgid "All events"
+msgstr ""
+
+#: includes/Locations.php:426
+msgid "All linked events, including past ones"
 msgstr ""
 
 #: includes/Announcement.php:391
@@ -190,7 +201,7 @@ msgstr ""
 msgid "An error occurred. Please try again."
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:357
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:358
 msgid "Anchor day"
 msgstr ""
 
@@ -237,12 +248,12 @@ msgstr ""
 msgid "Announcements"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:578
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:586
 msgid "Announcements that reference this event."
 msgstr ""
 
 #: includes/Rest/EventsController.php:1110
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:233
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:234
 #: assets/js/src/components/public/EventForm.js:736
 msgid "Annually"
 msgstr ""
@@ -312,7 +323,7 @@ msgstr ""
 msgid "Based on selected categories, tags, and service body."
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:391
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:392
 msgid "Before"
 msgstr ""
 
@@ -333,11 +344,11 @@ msgstr ""
 msgid "Calendar View"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:467
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:468
 #: assets/js/src/components/admin/AnnouncementEditor.js:463
 #: assets/js/src/components/admin/Subscribers.js:129
 #: assets/js/src/components/admin/Settings.js:615
-#: mayo-events-manager.php:793
+#: mayo-events-manager.php:797
 msgid "Cancel"
 msgstr ""
 
@@ -348,7 +359,7 @@ msgstr ""
 #: assets/js/src/components/public/SubscribeForm.js:172
 #: assets/js/src/components/public/EventDetails.js:250
 #: assets/js/src/components/public/AnnouncementDetails.js:212
-#: mayo-events-manager.php:687
+#: mayo-events-manager.php:691
 msgid "Categories"
 msgstr ""
 
@@ -372,10 +383,14 @@ msgstr ""
 msgid "Category"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:166
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:167
 #: assets/js/src/components/admin/Settings.js:565
 #: assets/js/src/components/public/EventForm.js:574
 msgid "Celebration"
+msgstr ""
+
+#: assets/js/src/components/admin/LocationPicker.js:93
+msgid "Choosing one fills in the fields below."
 msgstr ""
 
 #: assets/js/src/components/public/EventForm.js:946
@@ -419,7 +434,7 @@ msgstr ""
 msgid "Configure which categories, tags, and service bodies are available for subscribers to choose from when signing up for announcement notifications."
 msgstr ""
 
-#: mayo-events-manager.php:224
+#: mayo-events-manager.php:228
 msgid "Confirmation Error"
 msgstr ""
 
@@ -428,7 +443,7 @@ msgstr ""
 msgid "Confirmed"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:550
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:558
 msgid "Contact Email"
 msgstr ""
 
@@ -436,11 +451,11 @@ msgstr ""
 msgid "Contact Email: %s"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:538
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:546
 msgid "Contact Information (Private)"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:542
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:550
 msgid "Contact Name"
 msgstr ""
 
@@ -448,7 +463,7 @@ msgstr ""
 msgid "Contact Name: %s"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:559
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:567
 msgid "Contact Phone"
 msgstr ""
 
@@ -487,6 +502,10 @@ msgstr ""
 msgid "Copy to Clipboard"
 msgstr ""
 
+#: includes/Locations.php:323
+msgid "Could not create the location."
+msgstr ""
+
 #: includes/Rest/Helpers/RootServerValidator.php:98
 msgid "Could not reach a BMLT root server at %1$s (HTTP %2$d)."
 msgstr ""
@@ -499,7 +518,11 @@ msgstr ""
 msgid "Could not reach the BMLT root server."
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:662
+#: assets/js/src/components/admin/LocationPicker.js:83
+msgid "Could not save the location."
+msgstr ""
+
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:670
 msgid "Create Announcement"
 msgstr ""
 
@@ -513,7 +536,7 @@ msgid "Custom Link"
 msgstr ""
 
 #: includes/Rest/EventsController.php:1038
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:230
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:231
 #: assets/js/src/components/public/EventForm.js:733
 msgid "Daily"
 msgstr ""
@@ -524,13 +547,13 @@ msgid "Date"
 msgstr ""
 
 #: includes/Admin.php:290
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:173
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:174
 #: assets/js/src/components/public/cards/EventCard.js:145
 #: assets/js/src/components/public/EventDetails.js:228
 msgid "Date & Time"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:444
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:445
 msgid "Date to skip"
 msgstr ""
 
@@ -539,13 +562,13 @@ msgstr ""
 msgid "Date:"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:339
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:374
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:340
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:375
 #: assets/js/src/components/public/EventForm.js:853
 msgid "Day"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:315
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:316
 #: assets/js/src/components/public/EventForm.js:821
 msgid "Day of month"
 msgstr ""
@@ -581,6 +604,10 @@ msgstr ""
 #: includes/Rest/EventsController.php:1192
 #: includes/Rest/AnnouncementsController.php:409
 msgid "Description:"
+msgstr ""
+
+#: includes/Locations.php:405
+msgid "Details"
 msgstr ""
 
 #: includes/Subscriber.php:1044
@@ -634,7 +661,7 @@ msgstr ""
 msgid "Dynamic CSS Classes"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:646
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:654
 #: assets/js/src/components/admin/AnnouncementEditor.js:1115
 #: assets/js/src/components/admin/Subscribers.js:414
 #: assets/js/src/components/admin/Settings.js:518
@@ -647,6 +674,10 @@ msgstr ""
 
 #: includes/Admin.php:103
 msgid "Edit Event"
+msgstr ""
+
+#: includes/Locations.php:59
+msgid "Edit Location"
 msgstr ""
 
 #: assets/js/src/components/admin/Subscribers.js:388
@@ -662,7 +693,7 @@ msgstr ""
 msgid "Email Subscription Form Shortcode"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:553
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:561
 msgid "Email address"
 msgstr ""
 
@@ -671,7 +702,7 @@ msgid "Email addresses to receive event submission notifications. Multiple email
 msgstr ""
 
 #: includes/Rest/AnnouncementsController.php:423
-#: mayo-events-manager.php:659
+#: mayo-events-manager.php:663
 msgid "Email: %s"
 msgstr ""
 
@@ -691,12 +722,12 @@ msgstr ""
 msgid "End Date"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:282
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:283
 #: assets/js/src/components/public/EventForm.js:876
 msgid "End Date (optional)"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:193
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:194
 #: assets/js/src/components/public/EventForm.js:668
 msgid "End Date/Time"
 msgstr ""
@@ -739,9 +770,9 @@ msgstr ""
 msgid "Enter your email address"
 msgstr ""
 
-#: mayo-events-manager.php:241
-#: mayo-events-manager.php:293
-#: mayo-events-manager.php:421
+#: mayo-events-manager.php:245
+#: mayo-events-manager.php:297
+#: mayo-events-manager.php:425
 msgid "Error"
 msgstr ""
 
@@ -763,7 +794,7 @@ msgstr ""
 msgid "Event #%d"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:156
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:157
 msgid "Event Details"
 msgstr ""
 
@@ -793,7 +824,7 @@ msgstr ""
 msgid "Event Submission Form Shortcode"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:160
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:161
 #: assets/js/src/components/admin/Settings.js:559
 #: assets/js/src/components/public/EventForm.js:562
 #: assets/js/src/components/public/cards/EventCard.js:159
@@ -806,7 +837,7 @@ msgstr ""
 msgid "Event Type: %s"
 msgstr ""
 
-#: includes/Admin.php:771
+#: includes/Admin.php:772
 msgid "Event copied successfully"
 msgstr ""
 
@@ -832,6 +863,7 @@ msgstr ""
 msgid "Event submitted successfully!"
 msgstr ""
 
+#: includes/Locations.php:340
 #: includes/Admin.php:99
 #: assets/js/src/components/public/EventArchive.js:53
 msgid "Events"
@@ -847,7 +879,7 @@ msgstr ""
 
 #: includes/Announcement.php:312
 #: includes/Announcement.php:394
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:599
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:607
 msgid "Expired"
 msgstr ""
 
@@ -881,7 +913,7 @@ msgstr ""
 msgid "Failed to copy event. Please try again."
 msgstr ""
 
-#: includes/Admin.php:776
+#: includes/Admin.php:777
 msgid "Failed to create copy"
 msgstr ""
 
@@ -925,7 +957,7 @@ msgstr ""
 msgid "Failed to submit event"
 msgstr ""
 
-#: mayo-events-manager.php:295
+#: mayo-events-manager.php:299
 msgid "Failed to update preferences. Please try again."
 msgstr ""
 
@@ -937,7 +969,7 @@ msgstr ""
 msgid "February"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:148
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:149
 #: assets/js/src/components/public/EventForm.js:536
 msgid "Fifth"
 msgstr ""
@@ -954,12 +986,12 @@ msgstr ""
 msgid "Filter by tags (comma-separated)"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:144
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:145
 #: assets/js/src/components/public/EventForm.js:532
 msgid "First"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:147
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:148
 #: assets/js/src/components/public/EventForm.js:535
 msgid "Fourth"
 msgstr ""
@@ -971,7 +1003,7 @@ msgstr ""
 #: includes/Rest/EventsController.php:1057
 #: includes/Rest/EventsController.php:1083
 #: assets/js/src/util.js:9
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:139
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:140
 #: assets/js/src/components/public/EventForm.js:526
 msgid "Friday"
 msgstr ""
@@ -980,11 +1012,11 @@ msgstr ""
 msgid "From:"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:517
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:525
 msgid "Full address"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:545
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:553
 msgid "Full name of the contact person"
 msgstr ""
 
@@ -1025,12 +1057,16 @@ msgstr ""
 msgid "Icon"
 msgstr ""
 
+#: includes/Locations.php:420
+msgid "If you change this location and choose nothing, upcoming and recurring events are updated. Choose an option to update events even without a change."
+msgstr ""
+
 #: includes/Subscriber.php:739
 #: includes/Subscriber.php:774
 msgid "If you didn't request this, you can safely ignore this email."
 msgstr ""
 
-#: mayo-events-manager.php:805
+#: mayo-events-manager.php:809
 msgid "If you no longer want to receive announcements from %s, you can unsubscribe below."
 msgstr ""
 
@@ -1058,11 +1094,11 @@ msgstr ""
 msgid "Invalid or expired confirmation link."
 msgstr ""
 
-#: includes/Admin.php:779
+#: includes/Admin.php:780
 msgid "Invalid post ID or insufficient permissions"
 msgstr ""
 
-#: mayo-events-manager.php:242
+#: mayo-events-manager.php:246
 msgid "Invalid request. Please try again."
 msgstr ""
 
@@ -1094,7 +1130,7 @@ msgstr ""
 msgid "June"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:149
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:150
 #: assets/js/src/components/public/EventForm.js:537
 msgid "Last"
 msgstr ""
@@ -1129,12 +1165,20 @@ msgstr ""
 msgid "Link Title"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:574
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:582
 msgid "Linked Announcements"
 msgstr ""
 
 #: includes/Announcement.php:219
 msgid "Linked Events"
+msgstr ""
+
+#: includes/Locations.php:377
+msgid "Linked events"
+msgstr ""
+
+#: assets/js/src/components/admin/LocationPicker.js:77
+msgid "Linked to an existing saved location. Save the event to keep the link."
 msgstr ""
 
 #: assets/js/src/components/admin/AnnouncementEditor.js:985
@@ -1192,21 +1236,26 @@ msgstr ""
 msgid "Local Event"
 msgstr ""
 
+#: includes/Locations.php:56
 #: assets/js/src/components/admin/AnnouncementEditor.js:327
 #: assets/js/src/components/public/cards/EventCard.js:195
 #: assets/js/src/components/public/EventDetails.js:197
 msgid "Location"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:502
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:522
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:503
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:530
 #: assets/js/src/components/public/EventForm.js:976
 msgid "Location Details"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:506
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:514
 #: assets/js/src/components/public/EventForm.js:954
 msgid "Location Name"
+msgstr ""
+
+#: includes/Locations.php:369
+msgid "Location details"
 msgstr ""
 
 #: includes/Subscriber.php:1041
@@ -1215,15 +1264,20 @@ msgstr ""
 msgid "Location:"
 msgstr ""
 
+#: includes/Locations.php:55
+#: includes/Locations.php:62
+msgid "Locations"
+msgstr ""
+
 #: assets/js/src/components/admin/AnnouncementEditor.js:933
 msgid "Low"
 msgstr ""
 
-#: mayo-events-manager.php:516
+#: mayo-events-manager.php:520
 msgid "Manage Subscription - %s"
 msgstr ""
 
-#: mayo-events-manager.php:653
+#: mayo-events-manager.php:657
 msgid "Manage Your Subscription"
 msgstr ""
 
@@ -1233,7 +1287,7 @@ msgstr ""
 msgid "Manage preferences / Unsubscribe:"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:419
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:420
 msgid "Manage specific dates when this recurring event should not occur."
 msgstr ""
 
@@ -1286,20 +1340,24 @@ msgstr ""
 #: includes/Rest/EventsController.php:1053
 #: includes/Rest/EventsController.php:1079
 #: assets/js/src/util.js:5
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:135
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:136
 #: assets/js/src/components/public/EventForm.js:522
 msgid "Monday"
 msgstr ""
 
 #: includes/Rest/EventsController.php:1068
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:232
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:233
 #: assets/js/src/components/public/EventForm.js:735
 msgid "Monthly"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:295
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:296
 #: assets/js/src/components/public/EventForm.js:786
 msgid "Monthly Pattern"
+msgstr ""
+
+#: includes/Locations.php:338
+msgid "Name"
 msgstr ""
 
 #: includes/Rest/EventsController.php:1130
@@ -1330,7 +1388,7 @@ msgstr ""
 msgid "No Date Set"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:229
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:230
 #: assets/js/src/components/public/EventForm.js:732
 msgid "No Recurrence"
 msgstr ""
@@ -1343,7 +1401,7 @@ msgstr ""
 msgid "No announcements found in trash"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:589
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:597
 msgid "No announcements linked to this event."
 msgstr ""
 
@@ -1367,9 +1425,17 @@ msgstr ""
 msgid "No events match the selected filters."
 msgstr ""
 
+#: includes/Locations.php:415
+msgid "No events use this location yet."
+msgstr ""
+
 #: assets/js/src/components/public/EventForm.js:938
 #: assets/js/src/components/public/AnnouncementForm.js:664
 msgid "No file selected"
+msgstr ""
+
+#: includes/Locations.php:61
+msgid "No locations found."
 msgstr ""
 
 #: assets/js/src/components/admin/AnnouncementEditor.js:1310
@@ -1386,6 +1452,10 @@ msgstr ""
 
 #: assets/js/src/components/public/EventList.js:724
 msgid "No upcoming events found."
+msgstr ""
+
+#: includes/Locations.php:428
+msgid "None (change the saved location only)"
 msgstr ""
 
 #: assets/js/src/components/admin/AnnouncementEditor.js:934
@@ -1428,23 +1498,27 @@ msgstr ""
 msgid "October"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:388
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:389
 msgid "Offset"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:298
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:299
 #: assets/js/src/components/public/EventForm.js:800
 msgid "On a specific date"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:299
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:300
 #: assets/js/src/components/public/EventForm.js:814
 msgid "On a specific day"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:264
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:265
 #: assets/js/src/components/public/EventForm.js:764
 msgid "On these days"
+msgstr ""
+
+#: includes/Locations.php:430
+msgid "Only events you can edit are updated, and location fields edited on an updated event are overwritten."
 msgstr ""
 
 #: assets/js/src/components/admin/AnnouncementEditor.js:1093
@@ -1471,12 +1545,16 @@ msgstr ""
 msgid "PM"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:525
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:533
 msgid "Parking info, entrance details, etc."
 msgstr ""
 
-#: includes/Admin.php:928
+#: includes/Admin.php:929
 msgid "Past events"
+msgstr ""
+
+#: includes/Locations.php:424
+msgid "Past events keep the venue they used."
 msgstr ""
 
 #: assets/js/src/components/admin/Subscribers.js:66
@@ -1484,7 +1562,7 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:562
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:570
 msgid "Phone number"
 msgstr ""
 
@@ -1525,7 +1603,7 @@ msgstr ""
 msgid "Please select at least one preference to subscribe."
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:534
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:542
 msgid "Point of Contact"
 msgstr ""
 
@@ -1544,12 +1622,16 @@ msgstr ""
 msgid "Point of Contact Phone (Private)"
 msgstr ""
 
+#: assets/js/src/components/admin/LocationPicker.js:106
+msgid "Possible match:"
+msgstr ""
+
 #: assets/js/src/components/admin/Subscribers.js:392
 #: assets/js/src/components/admin/Subscribers.js:476
 msgid "Preferences"
 msgstr ""
 
-#: mayo-events-manager.php:282
+#: mayo-events-manager.php:286
 msgid "Preferences Saved"
 msgstr ""
 
@@ -1570,7 +1652,7 @@ msgid "Printed on"
 msgstr ""
 
 #: includes/Announcement.php:215
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:619
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:627
 #: assets/js/src/components/admin/AnnouncementEditor.js:928
 msgid "Priority"
 msgstr ""
@@ -1606,7 +1688,7 @@ msgstr ""
 msgid "Recurring Event"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:224
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:225
 #: assets/js/src/components/public/EventForm.js:713
 msgid "Recurring Pattern"
 msgstr ""
@@ -1615,7 +1697,7 @@ msgstr ""
 msgid "Recurring Pattern:"
 msgstr ""
 
-#: includes/Admin.php:929
+#: includes/Admin.php:930
 msgid "Recurring events"
 msgstr ""
 
@@ -1627,25 +1709,25 @@ msgstr ""
 msgid "Related:"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:300
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:301
 msgid "Relative to a monthly day"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:433
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:434
 #: assets/js/src/components/admin/AnnouncementEditor.js:1133
 msgid "Remove"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:226
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:227
 msgid "Repeat"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:244
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:245
 #: assets/js/src/components/public/EventForm.js:742
 msgid "Repeat every"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:258
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:259
 #: assets/js/src/components/public/EventForm.js:758
 msgid "Repeats on the same date as the event start date."
 msgstr ""
@@ -1654,12 +1736,16 @@ msgstr ""
 msgid "Restricted Service Bodies"
 msgstr ""
 
-#: mayo-events-manager.php:394
+#: mayo-events-manager.php:398
 msgid "Return to %s"
 msgstr ""
 
 #: includes/Rest/AnnouncementsController.php:451
 msgid "Review and edit this announcement:"
+msgstr ""
+
+#: includes/Locations.php:407
+msgid "Room, entrance, parking, Zoom info, etc."
 msgstr ""
 
 #: assets/js/src/components/public/CalendarView.js:90
@@ -1669,7 +1755,7 @@ msgstr ""
 #: includes/Rest/EventsController.php:1058
 #: includes/Rest/EventsController.php:1084
 #: assets/js/src/util.js:10
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:140
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:141
 #: assets/js/src/components/public/EventForm.js:527
 msgid "Saturday"
 msgstr ""
@@ -1678,13 +1764,25 @@ msgstr ""
 msgid "Save Changes"
 msgstr ""
 
-#: mayo-events-manager.php:788
+#: mayo-events-manager.php:792
 msgid "Save Preferences"
 msgstr ""
 
 #: assets/js/src/components/admin/Settings.js:480
 #: assets/js/src/components/admin/Settings.js:703
 msgid "Save Settings"
+msgstr ""
+
+#: assets/js/src/components/admin/LocationPicker.js:120
+msgid "Save as location"
+msgstr ""
+
+#: assets/js/src/components/admin/LocationPicker.js:92
+msgid "Saved location"
+msgstr ""
+
+#: assets/js/src/components/admin/LocationPicker.js:78
+msgid "Saved to Locations. Save the event to keep the link."
 msgstr ""
 
 #: assets/js/src/components/admin/Subscribers.js:132
@@ -1695,7 +1793,7 @@ msgstr ""
 
 #: includes/Announcement.php:308
 #: includes/Announcement.php:393
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:599
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:607
 msgid "Scheduled"
 msgstr ""
 
@@ -1705,6 +1803,10 @@ msgstr ""
 
 #: assets/js/src/components/admin/AnnouncementEditor.js:172
 msgid "Search Events"
+msgstr ""
+
+#: includes/Locations.php:60
+msgid "Search Locations"
 msgstr ""
 
 #: assets/js/src/components/admin/Subscribers.js:371
@@ -1719,7 +1821,7 @@ msgstr ""
 msgid "Search by event name..."
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:145
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:146
 #: assets/js/src/components/public/EventForm.js:533
 msgid "Second"
 msgstr ""
@@ -1728,12 +1830,12 @@ msgstr ""
 msgid "Security check failed"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:163
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:164
 #: assets/js/src/components/public/EventForm.js:571
 msgid "Select Event Type"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:488
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:489
 #: assets/js/src/components/admin/AnnouncementEditor.js:960
 #: assets/js/src/components/public/EventForm.js:588
 #: assets/js/src/components/public/AnnouncementForm.js:486
@@ -1745,7 +1847,7 @@ msgid "Select the event type"
 msgstr ""
 
 #: assets/js/src/components/public/SubscribeForm.js:167
-#: mayo-events-manager.php:678
+#: mayo-events-manager.php:682
 msgid "Select what you'd like to receive notifications about:"
 msgstr ""
 
@@ -1766,7 +1868,7 @@ msgstr ""
 msgid "September"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:164
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:165
 #: assets/js/src/components/admin/Settings.js:564
 #: assets/js/src/components/public/EventForm.js:572
 msgid "Service"
@@ -1774,7 +1876,7 @@ msgstr ""
 
 #: assets/js/src/components/admin/Subscribers.js:108
 #: assets/js/src/components/public/SubscribeForm.js:210
-#: mayo-events-manager.php:754
+#: mayo-events-manager.php:758
 msgid "Service Bodies"
 msgstr ""
 
@@ -1784,8 +1886,8 @@ msgstr ""
 
 #: includes/Announcement.php:216
 #: includes/Admin.php:293
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:483
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:485
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:484
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:486
 #: assets/js/src/components/admin/AnnouncementEditor.js:955
 #: assets/js/src/components/admin/AnnouncementEditor.js:957
 #: assets/js/src/components/admin/Settings.js:574
@@ -1846,11 +1948,11 @@ msgstr ""
 msgid "Site URL"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:424
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:425
 msgid "Skipped Dates:"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:417
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:418
 msgid "Skipped Occurrences"
 msgstr ""
 
@@ -1878,7 +1980,7 @@ msgstr ""
 msgid "Start Date"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:175
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:176
 #: assets/js/src/components/public/EventForm.js:646
 msgid "Start Date/Time"
 msgstr ""
@@ -1959,7 +2061,7 @@ msgstr ""
 msgid "Subscribing..."
 msgstr ""
 
-#: mayo-events-manager.php:223
+#: mayo-events-manager.php:227
 msgid "Subscription Confirmed"
 msgstr ""
 
@@ -1968,7 +2070,7 @@ msgstr ""
 msgid "Subscription Preferences"
 msgstr ""
 
-#: mayo-events-manager.php:422
+#: mayo-events-manager.php:426
 msgid "Subscription not found."
 msgstr ""
 
@@ -1983,7 +2085,7 @@ msgstr ""
 #: includes/Rest/EventsController.php:1052
 #: includes/Rest/EventsController.php:1078
 #: assets/js/src/util.js:4
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:134
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:135
 #: assets/js/src/components/public/EventForm.js:521
 msgid "Sunday"
 msgstr ""
@@ -2009,7 +2111,7 @@ msgstr ""
 #: assets/js/src/components/public/SubscribeForm.js:191
 #: assets/js/src/components/public/EventDetails.js:259
 #: assets/js/src/components/public/AnnouncementDetails.js:221
-#: mayo-events-manager.php:720
+#: mayo-events-manager.php:724
 msgid "Tags"
 msgstr ""
 
@@ -2029,7 +2131,7 @@ msgstr ""
 msgid "Tags: %s"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:399
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:400
 msgid "Target day"
 msgstr ""
 
@@ -2057,7 +2159,7 @@ msgstr ""
 msgid "The form was submitted too quickly. Please wait a moment and try again."
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:407
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:408
 msgid "The occurrence lands on the nearest target day strictly before or after the anchor day (e.g. the Monday before the 3rd Tuesday)."
 msgstr ""
 
@@ -2077,9 +2179,13 @@ msgstr ""
 msgid "The selected file is not a valid image. Please use a valid image file (JPG, PNG, or GIF)"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:146
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:147
 #: assets/js/src/components/public/EventForm.js:534
 msgid "Third"
+msgstr ""
+
+#: includes/Locations.php:309
+msgid "This event has no venue to save."
 msgstr ""
 
 #: assets/js/src/util.js:224
@@ -2133,7 +2239,7 @@ msgstr ""
 #: includes/Rest/EventsController.php:1056
 #: includes/Rest/EventsController.php:1082
 #: assets/js/src/util.js:8
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:138
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:139
 #: assets/js/src/components/public/EventForm.js:525
 msgid "Thursday"
 msgstr ""
@@ -2151,7 +2257,7 @@ msgstr ""
 msgid "Time:"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:212
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:213
 #: assets/js/src/components/admin/AnnouncementEditor.js:915
 #: assets/js/src/components/public/EventForm.js:691
 msgid "Timezone"
@@ -2189,7 +2295,7 @@ msgstr ""
 #: includes/Rest/EventsController.php:1054
 #: includes/Rest/EventsController.php:1080
 #: assets/js/src/util.js:6
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:136
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:137
 #: assets/js/src/components/public/EventForm.js:523
 msgid "Tuesday"
 msgstr ""
@@ -2218,7 +2324,7 @@ msgstr ""
 
 #: includes/Announcement.php:241
 #: includes/Admin.php:342
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:489
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:490
 #: assets/js/src/components/admin/AnnouncementEditor.js:961
 #: assets/js/src/components/public/EventForm.js:590
 #: assets/js/src/components/public/AnnouncementForm.js:488
@@ -2243,18 +2349,18 @@ msgstr ""
 msgid "Unnamed Tag"
 msgstr ""
 
-#: mayo-events-manager.php:800
-#: mayo-events-manager.php:814
+#: mayo-events-manager.php:804
+#: mayo-events-manager.php:818
 msgid "Unsubscribe"
 msgstr ""
 
-#: mayo-events-manager.php:255
+#: mayo-events-manager.php:259
 msgid "Unsubscribe Error"
 msgstr ""
 
 #: assets/js/src/components/admin/Subscribers.js:67
 #: assets/js/src/components/admin/Subscribers.js:364
-#: mayo-events-manager.php:254
+#: mayo-events-manager.php:258
 msgid "Unsubscribed"
 msgstr ""
 
@@ -2262,8 +2368,16 @@ msgstr ""
 msgid "Until:"
 msgstr ""
 
-#: includes/Admin.php:927
+#: includes/Locations.php:423
+msgid "Upcoming and recurring events only"
+msgstr ""
+
+#: includes/Admin.php:928
 msgid "Upcoming events"
+msgstr ""
+
+#: includes/Locations.php:419
+msgid "Update linked events:"
 msgstr ""
 
 #: assets/js/src/components/public/EventForm.js:918
@@ -2280,6 +2394,10 @@ msgstr ""
 
 #: assets/js/src/components/admin/ApiDocs.js:949
 msgid "Usage Examples"
+msgstr ""
+
+#: assets/js/src/components/admin/LocationPicker.js:111
+msgid "Use this"
 msgstr ""
 
 #: assets/js/src/components/admin/AnnouncementEditor.js:1093
@@ -2329,19 +2447,19 @@ msgstr ""
 #: includes/Rest/EventsController.php:1055
 #: includes/Rest/EventsController.php:1081
 #: assets/js/src/util.js:7
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:137
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:138
 #: assets/js/src/components/public/EventForm.js:524
 msgid "Wednesday"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:326
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:361
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:327
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:362
 #: assets/js/src/components/public/EventForm.js:835
 msgid "Week"
 msgstr ""
 
 #: includes/Rest/EventsController.php:1045
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:231
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:232
 #: assets/js/src/components/public/EventForm.js:734
 msgid "Weekly"
 msgstr ""
@@ -2364,6 +2482,10 @@ msgstr ""
 
 #: includes/Subscriber.php:769
 msgid "You are already subscribed to %s announcements"
+msgstr ""
+
+#: includes/Locations.php:490
+msgid "You are not allowed to do that."
 msgstr ""
 
 #: assets/js/src/components/public/EventForm.js:284
@@ -2394,11 +2516,11 @@ msgstr ""
 msgid "You're now subscribed to announcements from %s."
 msgstr ""
 
-#: includes/Admin.php:862
+#: includes/Admin.php:863
 msgid "Your Event Has Been Published: %s"
 msgstr ""
 
-#: mayo-events-manager.php:672
+#: mayo-events-manager.php:676
 msgid "Your Preferences"
 msgstr ""
 
@@ -2439,7 +2561,7 @@ msgstr ""
 msgid "Your subscription is already confirmed."
 msgstr ""
 
-#: mayo-events-manager.php:284
+#: mayo-events-manager.php:288
 msgid "Your subscription preferences have been updated."
 msgstr ""
 
@@ -2468,7 +2590,7 @@ msgstr ""
 msgid "before"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:250
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:251
 #: assets/js/src/components/public/EventForm.js:750
 msgid "days"
 msgstr ""
@@ -2477,7 +2599,7 @@ msgstr ""
 msgid "e.g., 1,2,3,0"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:509
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:517
 msgid "e.g., Community Center"
 msgstr ""
 
@@ -2517,7 +2639,7 @@ msgstr ""
 msgid "last"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:252
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:253
 #: assets/js/src/components/public/EventForm.js:752
 msgid "months"
 msgstr ""
@@ -2542,6 +2664,10 @@ msgstr ""
 msgid "on the %1$s %2$s the %3$s %4$s"
 msgstr ""
 
+#: includes/Locations.php:435
+msgid "past"
+msgstr ""
+
 #: includes/Rest/EventsController.php:1088
 #: assets/js/src/util.js:181
 #: assets/js/src/util.js:197
@@ -2559,13 +2685,21 @@ msgstr ""
 msgid "until %s"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:251
+#: includes/Locations.php:435
+msgid "upcoming/recurring"
+msgstr ""
+
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:252
 #: assets/js/src/components/public/EventForm.js:751
 msgid "weeks"
 msgstr ""
 
-#: assets/js/src/components/admin/EventBlockEditorSidebar.js:252
+#: assets/js/src/components/admin/EventBlockEditorSidebar.js:253
 #: assets/js/src/components/public/EventForm.js:752
 msgid "years"
+msgstr ""
+
+#: assets/js/src/components/admin/LocationPicker.js:96
+msgid "— None (use the fields below) —"
 msgstr ""
 

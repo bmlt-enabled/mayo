@@ -58,6 +58,10 @@ coverage: composer ## PHP Unit Test with Coverage
 pot: ## Regenerate languages/mayo-events-manager.pot from source
 	php scripts/generate-pot.php > languages/mayo-events-manager.pot
 
+.PHONY: pot-check
+pot-check: ## Fail if the .pot is missing strings from source or has stale ones
+	php scripts/generate-pot.php --check
+
 .PHONY: translations
 translations: ## Generate JSON translation files for JS bundles from .po files
 	php scripts/generate-json-translations.php
