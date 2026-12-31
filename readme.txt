@@ -5,7 +5,7 @@ Tags: events, bmlt, narcotics anonymous, na
 Requires PHP: 8.3
 Requires at least: 6.7
 Tested up to: 7.0
-Stable tag: 1.9.15
+Stable tag: 1.9.16
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -191,6 +191,11 @@ This project is licensed under the GPL v2 or later.
 * Changed: the plugin now requires PHP 8.3 or newer. Sites on an older PHP version stay on their current plugin version until PHP is upgraded. [#393]
 * Fixed calendar event titles being cut off after one line on phones and tablets. On narrow screens and touch devices, single-day event titles now wrap onto a second line. Multi-day bars stay on a single line. [#352]
 * Added saved Locations under the Mayo menu. Add, edit and delete venues (name, address and details) in one place, then pick one from the Location Details panel in the event editor to fill in the event's location fields. When you edit a saved location you choose whether to update upcoming and recurring events only (the default), all linked events, or none. Deleting a saved location keeps the location text already on events. On a submitted event, a Save as location button turns the typed venue into a saved location, and a Possible match suggestion offers an existing one. Saved locations are only available in wp-admin to users who can edit posts, and editing one updates only events you can edit. The public event form is unchanged. [#350]
+* Updated the plugin description to say that Mayo supports both calendar and list views. [#412]
+* Updated build and development dependencies, including GitHub Actions, PHPUnit, Mockery and webpack. [#402]
+* Updated build and development tools to Node 26, webpack-cli 8 and newer WordPress and Brain Monkey packages. [#414]
+* Updated CI runners and ensured development dependencies remain compatible with PHP 8.3. [#416]
+* Updated the webpack build dependency to 5.114.5. [#418]
 
 = 1.9.15 =
 * Security: the submitter's name, email and phone number on an event are now only shown to users who can edit that event. That covers WordPress REST API responses, blocks bound to those fields, and copying an event, which now needs permission to edit the original.
