@@ -153,11 +153,11 @@ The plugin uses the `mayo-events-manager` text domain. Translations live in `lan
 ### Regenerating the POT template
 
 ```bash
-composer make-pot
-# or
 make pot
-# preferred (when available):
-wp i18n make-pot . languages/mayo-events-manager.pot --slug=mayo-events-manager
+# or
+composer make-pot
 ```
+
+Do this whenever you add, change or remove a translatable string. CI runs `make pot-check`, which fails when the strings in the template don't match the source.
 
 See `languages/README.md` for the full translator workflow.

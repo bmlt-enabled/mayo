@@ -7,12 +7,17 @@
  * `esc_attr__`, `esc_html_e`, `esc_attr_e`, `_n_noop`, `_nx_noop`, plus the
  * matching `@wordpress/i18n` JS counterparts).
  *
- * For real releases the recommended workflow is `wp i18n make-pot`, which
- * understands more edge cases. This script exists as a no-dependency fallback
- * so the POT can be regenerated in any environment.
+ * It needs only PHP, so the POT can be regenerated in any environment. Use it
+ * rather than `wp i18n make-pot`: that command adds the plugin header strings,
+ * which `--check` (run in CI) reports as not in the source.
  *
  * Usage:
  *   php scripts/generate-pot.php > languages/mayo-events-manager.pot
+ *   php scripts/generate-pot.php --check [path/to/file.pot]
+ *
+ * `--check` writes nothing. It exits 1 when the strings in the template differ
+ * from the strings in the source. Source line references and the creation date
+ * are ignored, so moving code around doesn't make the template out of date.
  */
 declare(strict_types=1);
 
@@ -199,19 +204,71 @@ msgstr ""
 
 HEADER;
 
-echo $header;
+$pot = $header;
 
 foreach ($strings as $entry) {
     foreach ($entry['refs'] as $ref) {
-        echo '#: ' . $ref . "\n";
+        $pot .= '#: ' . $ref . "\n";
     }
     if ($entry['plural'] !== null) {
-        echo 'msgid "'  . escape_pot($entry['msgid'])  . "\"\n";
-        echo 'msgid_plural "' . escape_pot($entry['plural']) . "\"\n";
-        echo "msgstr[0] \"\"\n";
-        echo "msgstr[1] \"\"\n\n";
+        $pot .= 'msgid "'  . escape_pot($entry['msgid'])  . "\"\n";
+        $pot .= 'msgid_plural "' . escape_pot($entry['plural']) . "\"\n";
+        $pot .= "msgstr[0] \"\"\n";
+        $pot .= "msgstr[1] \"\"\n\n";
     } else {
-        echo 'msgid "' . escape_pot($entry['msgid']) . "\"\n";
-        echo "msgstr \"\"\n\n";
+        $pot .= 'msgid "' . escape_pot($entry['msgid']) . "\"\n";
+        $pot .= "msgstr \"\"\n\n";
     }
+}
+
+if (($argv[1] ?? null) === '--check') {
+    exit(check_pot($argv[2] ?? $projectRoot . '/languages/mayo-events-manager.pot', $pot));
+}
+
+echo $pot;
+
+/**
+ * Compare a template file with the freshly generated one.
+ *
+ * @return int Exit code: 0 when the strings match, 1 otherwise.
+ */
+function check_pot(string $path, string $generated): int
+{
+    $contents = is_file($path) ? file_get_contents($path) : false;
+    if ($contents === false) {
+        fwrite(STDERR, "Cannot read $path\n");
+        return 1;
+    }
+
+    $current  = pot_entries($contents);
+    $expected = pot_entries($generated);
+    $missing  = array_diff($expected, $current);
+    $stale    = array_diff($current, $expected);
+
+    if ($missing === [] && $stale === []) {
+        echo "$path is up to date.\n";
+        return 0;
+    }
+
+    fwrite(STDERR, "$path is out of date. Run `make pot` and commit the result.\n");
+    foreach ($missing as $entry) {
+        fwrite(STDERR, "\nMissing from the template:\n$entry\n");
+    }
+    foreach ($stale as $entry) {
+        fwrite(STDERR, "\nNo longer in the source:\n$entry\n");
+    }
+    return 1;
+}
+
+/**
+ * Split a template into its entries, without comments, line references or the
+ * creation date.
+ *
+ * @return string[]
+ */
+function pot_entries(string $pot): array
+{
+    $pot = str_replace("\r\n", "\n", $pot);
+    $pot = (string) preg_replace('/^(?:#|"POT-Creation-Date:).*\n/m', '', $pot);
+    return array_filter(array_map('trim', explode("\n\n", $pot)), 'strlen');
 }

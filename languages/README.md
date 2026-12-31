@@ -20,16 +20,17 @@ The `.mo` and per-handle `.json` files are derived artifacts compiled from the `
 
 ## Creating or updating the POT file
 
-The recommended approach is [WP-CLI](https://developer.wordpress.org/cli/commands/i18n/make-pot/):
+From the plugin root:
 
 ```bash
-# From the plugin root
-wp i18n make-pot . languages/mayo-events-manager.pot --slug=mayo-events-manager
+make pot
+# or
+composer make-pot
 ```
 
-This walks the PHP and built JavaScript files and extracts every `__()`, `_e()`, `_x()`, `_n()`, `esc_html__()`, etc. call into a fresh template.
+This runs `scripts/generate-pot.php`, which needs only PHP. It walks the PHP and JavaScript sources and extracts the `__()`, `_e()`, `_n()`, `esc_html__()`, etc. calls that use the plugin's text domain.
 
-If you don't have WP-CLI installed, you can use [`makepot.php`](https://meta.trac.wordpress.org/browser/sites/trunk/wordpress.org/public_html/dotorg/makepot/) or the standard `xgettext` tool with appropriate keyword flags.
+Commit the regenerated file along with any change that adds, edits or removes a translatable string. CI runs `make pot-check`, which fails and lists the differences when the strings in the template don't match the source. It ignores line references and the creation date, so moving code around doesn't require a regeneration.
 
 ## Translating to a new locale
 
@@ -55,4 +56,4 @@ Once the plugin is hosted on WordPress.org, translations are also coordinated th
 
 ## Submitting translations
 
-Pull requests adding or updating `.po` / `.mo` files for a locale are welcome. Please regenerate the POT via WP-CLI before submitting so the translator comments and source line references stay current.
+Pull requests adding or updating `.po` / `.mo` files for a locale are welcome. Please regenerate the POT with `make pot` before submitting so the strings and source line references stay current.
