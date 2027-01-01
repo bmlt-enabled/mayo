@@ -79,4 +79,47 @@ class RecurringPatternTest extends TestCase {
             }
         }
     }
+
+    /** @dataProvider weeklySeries */
+    public function testWeeklyDates(string $start, array $pattern, array $skipped, array $expected): void {
+        $pattern = RecurringPattern::sanitize(['type' => 'weekly'] + $pattern);
+        $end = $pattern['endDate'] ? new \DateTime($pattern['endDate']) : null;
+        $dates = RecurringPattern::weekly_dates(new \DateTime($start), $pattern, $end, $skipped, 4);
+
+        $this->assertSame($expected, array_map(fn($date) => $date->format('Y-m-d'), $dates));
+    }
+
+    public function weeklySeries(): array {
+        return [
+            'every 2 weeks (#423)' => ['2027-01-04', ['interval' => 2, 'weekdays' => [1]], [], ['2027-01-18', '2027-02-01', '2027-02-15', '2027-03-01']],
+            'every 3 weeks' => ['2027-01-04', ['interval' => 3, 'weekdays' => [1]], [], ['2027-01-25', '2027-02-15', '2027-03-08', '2027-03-29']],
+            'every 2 weeks, no weekdays' => ['2027-01-04', ['interval' => 2], [], ['2027-01-18', '2027-02-01', '2027-02-15', '2027-03-01']],
+            'every week' => ['2027-01-04', ['interval' => 1, 'weekdays' => [1]], [], ['2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01']],
+            'several days, first week included' => ['2027-01-04', ['interval' => 2, 'weekdays' => [3, 1]], [], ['2027-01-06', '2027-01-18', '2027-01-20', '2027-02-01']],
+            'several days, starting midweek' => ['2027-01-06', ['interval' => 2, 'weekdays' => [1, 3]], [], ['2027-01-18', '2027-01-20', '2027-02-01', '2027-02-03']],
+            'Sunday ends the week' => ['2027-01-04', ['interval' => 2, 'weekdays' => [0, 1]], [], ['2027-01-10', '2027-01-18', '2027-01-24', '2027-02-01']],
+            'start day not chosen' => ['2027-01-04', ['interval' => 2, 'weekdays' => [4]], [], ['2027-01-07', '2027-01-21', '2027-02-04', '2027-02-18']],
+            'a skip does not shift the rest' => ['2027-01-04', ['interval' => 2, 'weekdays' => [1]], ['2027-01-18'], ['2027-02-01', '2027-02-15', '2027-03-01', '2027-03-15']],
+            'ends on the end date' => ['2027-01-04', ['interval' => 2, 'weekdays' => [1, 3], 'endDate' => '2027-01-18'], [], ['2027-01-06', '2027-01-18']],
+            'stops at the last year' => ['9999-12-20', ['interval' => 1, 'weekdays' => [1]], [], ['9999-12-27']],
+        ];
+    }
+
+    public function testWeeklyDatesEndWhenEverythingIsSkipped(): void {
+        $skipped = [];
+        for ($i = 1; $i <= 100; $i++) {
+            $skipped[] = (new \DateTime('2027-01-04'))->modify('+' . $i * 7 . ' days')->format('Y-m-d');
+        }
+
+        $this->assertSame([], RecurringPattern::weekly_dates(
+            new \DateTime('2027-01-04'), RecurringPattern::sanitize(['type' => 'weekly', 'weekdays' => [1]]), null, $skipped, 4
+        ));
+    }
+
+    public function testWeeklyDatesKeepTheLocalTimeAcrossDst(): void {
+        $start = new \DateTime('2027-03-08 19:00', new \DateTimeZone('America/New_York'));
+        $dates = RecurringPattern::weekly_dates($start, RecurringPattern::sanitize(['type' => 'weekly', 'weekdays' => [1]]), null, [], 1);
+
+        $this->assertSame('2027-03-15T19:00:00-04:00', $dates[0]->format('c'));
+    }
 }
