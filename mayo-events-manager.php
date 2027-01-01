@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Mayo Events Manager
  * Description: A plugin for managing and displaying events.
- * Version: 1.9.16
+ * Version: 1.9.17
  * Requires at least: 6.7
  * Requires PHP: 8.3
  * Tested up to: 7.0
@@ -25,7 +25,7 @@ if (! defined('ABSPATH') ) {
     exit; // Exit if accessed directly
 }
 
-define('MAYO_VERSION', '1.9.16');
+define('MAYO_VERSION', '1.9.17');
 
 require_once __DIR__ . '/vendor/autoload.php';
 require_once __DIR__ . '/includes/Admin.php';

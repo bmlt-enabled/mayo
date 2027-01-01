@@ -5,7 +5,7 @@ Tags: events, bmlt, narcotics anonymous, na
 Requires PHP: 8.3
 Requires at least: 6.7
 Tested up to: 7.0
-Stable tag: 1.9.16
+Stable tag: 1.9.17
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -189,6 +189,7 @@ This project is licensed under the GPL v2 or later.
 
 = 1.9.17 =
 * Fixed weekly events that repeat every 2 or more weeks on chosen days showing up every week after the first gap. Weekly events that repeat on several days now also show the remaining days of their first week, and no longer show dates after their end date. This matches the repeat rule already used in the calendar feed. [#423]
+* Updated the translation template to include the saved Locations text, making it available to translators. [#420]
 
 = 1.9.16 =
 * Changed: the plugin now requires PHP 8.3 or newer. Sites on an older PHP version stay on their current plugin version until PHP is upgraded. [#393]
