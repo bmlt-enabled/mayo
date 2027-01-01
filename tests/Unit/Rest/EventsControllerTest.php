@@ -2807,6 +2807,7 @@ class EventsControllerTest extends TestCase {
             'monthly without an anchor' => ['2027-03-10', ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'weekday'], []],
             'interval 0' => ['2027-03-01', ['type' => 'daily', 'interval' => 0], ['2027-03-02', '2027-03-03']],
             'weekdays that do not exist' => ['2027-03-01', ['type' => 'weekly', 'interval' => 1, 'weekdays' => [9]], ['2027-03-08', '2027-03-15']],
+            'every 2 weeks on Monday (#423)' => ['2027-01-04', ['type' => 'weekly', 'interval' => 2, 'weekdays' => [1]], ['2027-01-18', '2027-02-01']],
             'huge interval' => ['2027-03-01', ['type' => 'daily', 'interval' => PHP_INT_MAX], ['2029-11-24', '2032-08-19']],
         ];
     }

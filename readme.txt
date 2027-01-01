@@ -187,6 +187,9 @@ This project is licensed under the GPL v2 or later.
 
 == Changelog ==
 
+= 1.9.17 =
+* Fixed weekly events that repeat every 2 or more weeks on chosen days showing up every week after the first gap. Weekly events that repeat on several days now also show the remaining days of their first week, and no longer show dates after their end date. This matches the repeat rule already used in the calendar feed. [#423]
+
 = 1.9.16 =
 * Changed: the plugin now requires PHP 8.3 or newer. Sites on an older PHP version stay on their current plugin version until PHP is upgraded. [#393]
 * Fixed calendar event titles being cut off after one line on phones and tablets. On narrow screens and touch devices, single-day event titles now wrap onto a second line. Multi-day bars stay on a single line. [#352]

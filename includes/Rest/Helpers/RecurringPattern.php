@@ -51,6 +51,56 @@ class RecurringPattern {
         return $pattern;
     }
 
+    /**
+     * Dates of a weekly recurrence after the first occurrence.
+     *
+     * With an interval of N, every Nth calendar week is active, counted from the
+     * week of $start, and only the chosen weekdays in an active week match.
+     * Weeks run Monday to Sunday, the RFC 5545 default, so these dates are the
+     * ones calendar apps work out from the feed's RRULE. Without weekdays, the
+     * event repeats on the start date's weekday.
+     *
+     * @param \DateTimeInterface      $start   First occurrence. Its time of day is kept.
+     * @param array                   $pattern Sanitized recurring pattern.
+     * @param \DateTimeInterface|null $end     Last moment an occurrence may start, or null.
+     * @param string[]                $skipped Skipped dates (Y-m-d); they don't count towards $limit.
+     * @param int                     $limit   Maximum number of dates to return.
+     * @return \DateTime[]
+     */
+    public static function weekly_dates($start, $pattern, $end, $skipped, $limit) {
+        $start = \DateTimeImmutable::createFromInterface($start);
+        $start_offset = (int) $start->format('N') - 1;
+
+        // Days after Monday, in calendar order.
+        $offsets = [$start_offset];
+        if (!empty($pattern['weekdays'])) {
+            $offsets = array_map(function ($weekday) {
+                return ($weekday + 6) % 7;
+            }, $pattern['weekdays']);
+            sort($offsets);
+        }
+
+        $dates = [];
+        // Bounded by weeks too, in case every date is skipped.
+        for ($week = 0; $week <= $limit * 12; $week++) {
+            foreach ($offsets as $offset) {
+                $days = $week * $pattern['interval'] * 7 + $offset - $start_offset;
+                if ($days <= 0) {
+                    continue;
+                }
+                $date = $start->modify('+' . $days . ' days');
+                if (count($dates) >= $limit || ($end !== null && $date > $end) || (int) $date->format('Y') > self::MAX_YEAR) {
+                    return $dates;
+                }
+                if (!in_array($date->format('Y-m-d'), $skipped, true)) {
+                    $dates[] = \DateTime::createFromImmutable($date);
+                }
+            }
+        }
+
+        return $dates;
+    }
+
     private static function monthly($raw) {
         $day = self::int($raw, 'monthlyDate');
         $day = ($day !== null && $day >= 1 && $day <= 31) ? $day : null;

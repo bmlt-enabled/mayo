@@ -2358,10 +2358,12 @@ class EventsController {
                     $events[] = self::format_recurring_event($post, $occurrence, $event);
                 }
             }
+        } elseif ($pattern['type'] === 'weekly') {
+            foreach (RecurringPattern::weekly_dates($start, $pattern, $end, $skipped_occurrences, $max_events) as $occurrence) {
+                $events[] = self::format_recurring_event($post, $occurrence, $event);
+            }
         } else {
-            $interval = new DateInterval('P' . $pattern['interval'] .
-                ($pattern['type'] === 'daily' ? 'D' :
-                    ($pattern['type'] === 'weekly' ? 'W' : 'M')));
+            $interval = new DateInterval('P' . $pattern['interval'] . 'D');
 
             $current = clone $start;
             $current->add($interval);
@@ -2370,28 +2372,9 @@ class EventsController {
                 if ((int)$current->format('Y') > RecurringPattern::MAX_YEAR) {
                     break;
                 }
-                if ($pattern['type'] === 'weekly' && !empty($pattern['weekdays'])) {
-                    $interval_start = clone $current;
-                    $interval_end = clone $current;
-                    $interval_end->add($interval);
-
-                    while ($interval_start < $interval_end && count($events) < $max_events) {
-                        $current_day = $interval_start->format('w');
-
-                        if (in_array($current_day, $pattern['weekdays'])) {
-                            $current_date = $interval_start->format('Y-m-d');
-                            if (!in_array($current_date, $skipped_occurrences)) {
-                                $events[] = self::format_recurring_event($post, clone $interval_start, $event);
-                            }
-                        }
-
-                        $interval_start->modify('+1 day');
-                    }
-                } else {
-                    $current_date = $current->format('Y-m-d');
-                    if (!in_array($current_date, $skipped_occurrences)) {
-                        $events[] = self::format_recurring_event($post, $current, $event);
-                    }
+                $current_date = $current->format('Y-m-d');
+                if (!in_array($current_date, $skipped_occurrences)) {
+                    $events[] = self::format_recurring_event($post, $current, $event);
                 }
 
                 $current->add($interval);

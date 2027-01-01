@@ -436,39 +436,26 @@ class CalendarFeed {
                 $current->setDate($year, $month, 1);
                 $current->modify('+' . $interval . ' month');
             }
+        } elseif ($pattern['type'] === 'weekly') {
+            foreach (RecurringPattern::weekly_dates($start_dt, $pattern, $end_pattern, $skipped, $max - 1) as $occ_start) {
+                $occ_end = clone $occ_start;
+                $occ_end->add($duration);
+                $occurrences[] = ['start' => $occ_start, 'end' => $occ_end];
+            }
         } else {
-            $interval = max(1, intval($pattern['interval'] ?? 1));
-            $spec = new \DateInterval('P' . $interval . ($pattern['type'] === 'daily' ? 'D' : ($pattern['type'] === 'weekly' ? 'W' : 'M')));
+            $spec = new \DateInterval('P' . $pattern['interval'] . 'D');
             $current = clone $start_dt;
             $current->add($spec);
             for ($step = 0; $step < $max_steps && ($end_pattern === null || $current <= $end_pattern) && count($occurrences) < $max; $step++) {
                 if ((int)$current->format('Y') > RecurringPattern::MAX_YEAR) {
                     break;
                 }
-                if ($pattern['type'] === 'weekly' && !empty($pattern['weekdays'])) {
-                    $is = clone $current;
-                    $ie = clone $current;
-                    $ie->add($spec);
-                    while ($is < $ie && count($occurrences) < $max) {
-                        if (in_array($is->format('w'), $pattern['weekdays'])) {
-                            $date_str = $is->format('Y-m-d');
-                            if (!in_array($date_str, $skipped, true)) {
-                                $occ_start = clone $is;
-                                $occ_end = clone $occ_start;
-                                $occ_end->add($duration);
-                                $occurrences[] = ['start' => $occ_start, 'end' => $occ_end];
-                            }
-                        }
-                        $is->modify('+1 day');
-                    }
-                } else {
-                    $date_str = $current->format('Y-m-d');
-                    if (!in_array($date_str, $skipped, true)) {
-                        $occ_start = clone $current;
-                        $occ_end = clone $occ_start;
-                        $occ_end->add($duration);
-                        $occurrences[] = ['start' => $occ_start, 'end' => $occ_end];
-                    }
+                $date_str = $current->format('Y-m-d');
+                if (!in_array($date_str, $skipped, true)) {
+                    $occ_start = clone $current;
+                    $occ_end = clone $occ_start;
+                    $occ_end->add($duration);
+                    $occurrences[] = ['start' => $occ_start, 'end' => $occ_end];
                 }
                 $current->add($spec);
             }

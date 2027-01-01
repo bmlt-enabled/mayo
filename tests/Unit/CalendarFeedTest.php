@@ -414,6 +414,7 @@ class CalendarFeedTest extends TestCase {
             'monthly without an anchor' => ['2027-03-10', ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'weekday'], 1],
             'an occurrence on the end date' => ['2027-01-31', ['type' => 'monthly', 'interval' => 1, 'monthlyType' => 'date', 'endDate' => '2027-05-31'], 3],
             'weekdays that do not exist' => ['2027-03-01', ['type' => 'weekly', 'interval' => 1, 'weekdays' => [9]], 260],
+            'every 2 weeks on Monday (#423)' => ['2027-01-04', ['type' => 'weekly', 'interval' => 2, 'weekdays' => [1], 'endDate' => '2027-03-01'], 5],
         ];
     }
 }
